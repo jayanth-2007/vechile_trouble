@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard - Vehicle Trouble</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav>
+    <h2>Vehicle Trouble</h2>
+    <div>
+      <a href="admin.html">Admin Dashboard</a>
+      <a href="#" onclick="logout()">Logout</a>
+    </div>
+  </nav>
+
+  <div class="form-container" style="max-width: 1200px;">
+    <h2>All Bookings</h2>
+    <p id="adminWelcome"></p>
+    <button onclick="loadAllBookings()">Refresh Bookings</button>
+
+    <table id="adminBookingsTable" border="1" cellpadding="10" cellspacing="0" width="100%" style="margin-top: 20px;">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Service</th>
+          <th>Vehicle</th>
+          <th>Location</th>
+          <th>Issue</th>
+          <th>Status</th>
+          <th>Payment</th>
+          <th>Assigned Mechanic</th>
+          <th>Update</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+<script src="js/config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

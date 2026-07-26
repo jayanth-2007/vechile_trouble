@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Founder Roast AI | Brutally Honest Startup Validation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', "Liberation Mono", "Courier New", 'monospace'],
+                    },
+                    colors: {
+                        bgBase: '#050816',
+                        bgSec: '#0B1120',
+                        accent: '#7C3AED',
+                        accentGlow: '#8B5CF6'
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Base & Resets */
+        body {
+            background-color: #050816;
+            color: #ffffff;
+            overflow-x: hidden;
+            font-family: 'Inter', sans-serif;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(124, 58, 237, 0.08), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(139, 92, 246, 0.08), transparent 25%);
+        }
+
+        /* Ambient Noise Overlay */
+        .noise-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Grid Background */
+        .bg-grid {
+            position: absolute;
+            inset: 0;
+            background-size: 50px 50px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+            z-index: -1;
+        }
+
+        /* Cursor Spotlight */
+        #spotlight {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            background: radial-gradient(circle 600px at var(--x) var(--y), rgba(124, 58, 237, 0.07), transparent 80%);
+            z-index: 50;
+            mix-blend-mode: screen;
+        }
+
+        /* Glassmorphism & Cards */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .tilt-card {
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            transform-style: preserve-3d;
+        }
+        
+        .tilt-card:hover {
+            border-color: rgba(139, 92, 246, 0.4);
+            box-shadow: 0 0 30px rgba(124, 58, 237, 0.15);
+        }
+
+        /* Animated Glowing Border for Pricing */
+        .glow-border-wrapper {
+            position: relative;
+            border-radius: 1rem;
+            overflow: hidden;
+            padding: 2px;
+        }
+        .glow-border-wrapper::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%; width: 200%; height: 200%;
+            background: conic-gradient(from 0deg, transparent 0%, rgba(139, 92, 246, 0.8) 25%, transparent 50%);
+            animation: spin 4s linear infinite;
+        }
+        .glow-border-wrapper > div {
+            position: relative;
+            background: #0B1120;
+            border-radius: calc(1rem - 2px);
+            height: 100%;
+            z-index: 1;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Floating Animation */
+        .float { animation: float 6s ease-in-out infinite; }
+        .float-delayed { animation: float 6s ease-in-out 3s infinite; }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(2deg); }
+        }
+
+        /* Scroll Reveal */
+        .reveal {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Typing cursor */
+        .cursor::after {
+            content: '█';
+            animation: blink 1s step-end infinite;
+            color: #8B5CF6;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        /* Gradient Text Setup */
+        .text-gradient {
+            background: linear-gradient(135deg, #ffffff 0%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .text-gradient-accent {
+            background: linear-gradient(135deg, #a78bfa 0%, #7C3AED 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-accent selection:text-white relative">
+
+    <div class="noise-overlay"></div>
+    <div id="spotlight"></div>
+
+    <nav class="fixed top-0 w-full z-50 glass-panel border-b border-white/5 bg-bgBase/50">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-2 cursor-pointer">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-accentGlow flex items-center justify-center shadow-[0_0_15px_rgba(124,58,237,0.5)]">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <span class="font-bold text-xl tracking-tight text-white">Founder Roast<span class="text-accentGlow">.ai</span></span>
+            </div>
+            <div class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+                <a href="#features" class="hover:text-white transition-colors">Features</a>
+                <a href="#engine" class="hover:text-white transition-colors">AI Engine</a>
+                <a href="#pricing" class="hover:text-white transition-colors">Pricing</a>
+            </div>
+            <div class="flex items-center gap-4">
+                <button class="hidden md:block text-sm font-medium text-slate-300 hover:text-white transition-colors">Sign In</button>
+                <button class="glass-panel px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-white/5 transition-all shadow-[0_0_15px_rgba(255,255,255,0.05)] border-white/10">
+                    Roast My Idea
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <section class="relative pt-40 pb-32 overflow-hidden flex flex-col items-center justify-center min-h-screen">
+        <div class="bg-grid"></div>
+        
+        <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-accent rounded-full mix-blend-screen filter blur-[150px] opacity-20 float"></div>
+        <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-blue-600 rounded-full mix-blend-screen filter blur-[150px] opacity-20 float-delayed"></div>
+
+        <div class="max-w-6xl mx-auto px-6 relative z-10 text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-panel border border-accent/30 text-xs font-medium text-accentGlow mb-8 reveal">
+                <span class="relative flex h-2 w-2">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-accentGlow"></span>
+                </span>
+                Model 4.0: Now 30% more ruthless
+            </div>
+            
+            <h1 class="text-6xl md:text-8xl font-black tracking-tighter leading-[1.05] mb-6 reveal reveal-delay-1 text-gradient max-w-5xl mx-auto">
+                The AI That Destroys Weak Startup Ideas <br class="hidden md:block" />
+                <span class="text-gradient-accent">Before The Market Does.</span>
+            </h1>
+            
+            <p class="text-lg md:text-xl text-slate-400 mb-10 max-w-2xl mx-auto reveal font-light leading-relaxed">
+                Stop building products nobody wants. Submit your pitch deck and our AI investor agent will rip it apart, simulate market conditions, and give you a brutal reality check in 60 seconds.
+            </p>
+            
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 reveal">
+                <button class="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-accent to-accentGlow rounded-full text-white font-semibold text-lg hover:shadow-[0_0_30px_rgba(139,92,246,0.5)] transition-all hover:-translate-y-1">
+                    Simulate Market Rejection
+                </button>
+                <button class="w-full sm:w-auto px-8 py-4 glass-panel rounded-full text-white font-semibold text-lg hover:bg-white/5 transition-all">
+                    View Example Roast
+                </button>
+            </div>
+        </div>
+
+        <div class="absolute top-[20%] left-[5%] hidden lg:block glass-panel p-4 rounded-xl float border-red-500/20 shadow-[0_0_30px_rgba(239,68,68,0.1)] tilt-card">
+            <p class="text-xs text-slate-400 mb-1">Market Saturation</p>
+            <p class="text-red-400 font-mono text-sm font-bold">98.4% (Critical)</p>
+        </div>
+        <div class="absolute bottom-[20%] right-[5%] hidden lg:block glass-panel p-4 rounded-xl float-delayed border-green-500/20 shadow-[0_0_30px_rgba(34,197,94,0.1)] tilt-card">
+            <p class="text-xs text-slate-400 mb-1">Pivot Suggestion</p>
+            <p class="text-green-400 font-mono text-sm font-bold">B2B Enterprise SaaS</p>
+        </div>
+    </section>
+
+    <section class="border-y border-white/5 bg-white/[0.01] py-10 relative z-10">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <p class="text-xs font-semibold tracking-widest text-slate-500 uppercase mb-8">Trusted by founders backed by</p>
+            <div class="flex flex-wrap justify-center items-center gap-12 md:gap-24 opacity-40 grayscale hover:grayscale-0 transition-all duration-500">
+                <h2 class="text-xl font-black font-serif tracking-tighter">Y COMBINATOR</h2>
+                <h2 class="text-xl font-bold tracking-tight">SEQUOIA</h2>
+                <h2 class="text-xl font-extrabold tracking-widest">a16z</h2>
+                <h2 class="text-xl font-bold">Founders Fund</h2>
+            </div>
+        </div>
+    </section>
+
+    <section id="engine" class="py-32 relative z-10">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-16 reveal">
+                <h2 class="text-4xl md:text-5xl font-bold tracking-tight mb-4">The Roast Engine</h2>
+                <p class="text-slate-400 max-w-2xl mx-auto">Upload your idea, and watch our neural network simulate 10,000 investor interrogations in real-time.</p>
+            </div>
+
+            <div class="max-w-4xl mx-auto glass-panel rounded-2xl p-1 overflow-hidden reveal shadow-[0_0_50px_rgba(124,58,237,0.1)] relative">
+                <div class="bg-black/60 px-4 py-3 border-b border-white/10 flex items-center gap-2 backdrop-blur-xl">
+                    <div class="w-3 h-3 rounded-full bg-red-500/80"></div>
+                    <div class="w-3 h-3 rounded-full bg-yellow-500/80"></div>
+                    <div class="w-3 h-3 rounded-full bg-green-500/80"></div>
+                    <span class="ml-4 text-xs font-mono text-slate-500">investor_sim.exe — bash</span>
+                </div>
+                
+                <div class="bg-[#0A0A0A] p-6 h-80 md:h-96 overflow-y-auto font-mono text-sm md:text-base text-slate-300 relative">
+                    <div id="terminal-content">
+                        </div>
+                    <div id="terminal-typing" class="mt-2 text-white"></div>
+                </div>
+
+                <div class="absolute bottom-0 left-0 w-full h-12 bg-gradient-to-t from-[#0A0A0A] to-transparent pointer-events-none"></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="py-24 relative z-10 bg-bgSec/30">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="mb-16 reveal">
+                <h2 class="text-4xl md:text-5xl font-bold tracking-tight mb-4">Unfair Advantages</h2>
+                <p class="text-slate-400 max-w-2xl">Six independent AI models designed to pressure-test every angle of your business logic.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="glass-panel p-8 rounded-2xl tilt-card reveal group">
+                    <div class="w-12 h-12 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                        <svg class="w-6 h-6 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3 text-white">AI Investor Analysis</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">Simulates interrogations from top-tier VC personas. Prepares you for the hardest questions before the real pitch.</p>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl tilt-card reveal group reveal-delay-1">
+                    <div class="w-12 h-12 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                        <svg class="w-6 h-6 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3 text-white">Competitor Simulation</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">Instantly mapping your idea against 100,000+ existing startups. Finds your hidden competitors in seconds.</p>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl tilt-card reveal group reveal-delay-2">
+                    <div class="w-12 h-12 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                        <svg class="w-6 h-6 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3 text-white">Startup Roast Engine</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">Unfiltered, sarcastic, and statistically accurate tearing down of your MVP, business model, and dreams.</p>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl tilt-card reveal group">
+                    <div class="w-12 h-12 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                        <svg class="w-6 h-6 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3 text-white">GTM Strategy Generator</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">If you survive the roast, we generate a highly tactical, day-by-day Go-To-Market execution plan.</p>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl tilt-card reveal group reveal-delay-1">
+                    <div class="w-12 h-12 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                        <svg class="w-6 h-6 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3 text-white">Market Validation</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">Scrapes search intent, social sentiment, and macro trends to see if anyone actually cares about your problem.</p>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl tilt-card reveal group reveal-delay-2">
+                    <div class="w-12 h-12 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                        <svg class="w-6 h-6 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3 text-white">Technical Feasibility</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">Analyzes architectural constraints and technical debt risks before you write a single line of code.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="py-24 relative z-10">
+        <div class="max-w-4xl mx-auto px-6">
+            <h2 class="text-4xl font-bold tracking-tight mb-16 text-center reveal">The Gauntlet</h2>
+            
+            <div class="relative">
+                <div class="absolute left-[23px] md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-accentGlow via-white/10 to-transparent md:-translate-x-1/2 hidden md:block"></div>
+                
+                <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between mb-16 reveal">
+                    <div class="md:w-5/12 text-left md:text-right pr-8 order-2 md:order-1 mt-4 md:mt-0 ml-12 md:ml-0">
+                        <h4 class="text-xl font-bold mb-2">1. Submit Your Idea</h4>
+                        <p class="text-slate-400 text-sm">Drop in your pitch deck, landing page URL, or just ramble into our text box.</p>
+                    </div>
+                    <div class="absolute left-0 md:relative md:left-auto md:order-2 w-12 h-12 rounded-full bg-[#050816] border-2 border-accentGlow flex items-center justify-center shadow-[0_0_20px_rgba(139,92,246,0.4)] z-10">
+                        <span class="font-bold text-accentGlow">1</span>
+                    </div>
+                    <div class="md:w-5/12 order-3 hidden md:block"></div>
+                </div>
+
+                <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between mb-16 reveal">
+                    <div class="md:w-5/12 order-1 hidden md:block"></div>
+                    <div class="absolute left-0 md:relative md:left-auto md:order-2 w-12 h-12 rounded-full bg-[#050816] border-2 border-white/20 flex items-center justify-center z-10">
+                        <span class="font-bold text-white">2</span>
+                    </div>
+                    <div class="md:w-5/12 text-left pl-8 order-2 md:order-3 mt-4 md:mt-0 ml-12 md:ml-0">
+                        <h4 class="text-xl font-bold mb-2">2. The AI Interrogation</h4>
+                        <p class="text-slate-400 text-sm">Our agents dynamically generate hard-hitting questions to expose logic flaws.</p>
+                    </div>
+                </div>
+
+                <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between reveal">
+                    <div class="md:w-5/12 text-left md:text-right pr-8 order-2 md:order-1 mt-4 md:mt-0 ml-12 md:ml-0">
+                        <h4 class="text-xl font-bold mb-2">3. Investor-Grade Report</h4>
+                        <p class="text-slate-400 text-sm">Receive a brutal 10-page analysis, SWOT matrix, and survival probability score.</p>
+                    </div>
+                    <div class="absolute left-0 md:relative md:left-auto md:order-2 w-12 h-12 rounded-full bg-[#050816] border-2 border-white/20 flex items-center justify-center z-10">
+                        <span class="font-bold text-white">3</span>
+                    </div>
+                    <div class="md:w-5/12 order-3 hidden md:block"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="py-24 relative z-10 overflow-hidden">
+        <div class="max-w-7xl mx-auto px-6">
+            <h2 class="text-3xl font-bold text-center mb-16 reveal">Survivors Speak</h2>
+            
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="glass-panel p-8 rounded-2xl reveal float">
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="w-10 h-10 rounded-full bg-slate-800"></div>
+                        <div>
+                            <p class="font-bold text-sm">Alex Chen</p>
+                            <p class="text-xs text-slate-500">Pivoted to $2M ARR</p>
+                        </div>
+                    </div>
+                    <p class="text-slate-300 text-sm italic">"The AI roasted my 'Uber for Dogs' idea so hard I almost quit tech. But the pivot suggestion was genius. We hit $2M ARR last month."</p>
+                </div>
+                <div class="glass-panel p-8 rounded-2xl reveal float-delayed md:translate-y-8">
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="w-10 h-10 rounded-full bg-slate-800"></div>
+                        <div>
+                            <p class="font-bold text-sm">Sarah Jenkins</p>
+                            <p class="text-xs text-slate-500">Saved $50k</p>
+                        </div>
+                    </div>
+                    <p class="text-slate-300 text-sm italic">"Brutal. Absolute violation. It pointed out a competitor doing exactly what I planned, but better funded. Saved me 6 months and my life savings."</p>
+                </div>
+                <div class="glass-panel p-8 rounded-2xl reveal float">
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="w-10 h-10 rounded-full bg-slate-800"></div>
+                        <div>
+                            <p class="font-bold text-sm">Marcus D.</p>
+                            <p class="text-xs text-slate-500">Seed Round Closed</p>
+                        </div>
+                    </div>
+                    <p class="text-slate-300 text-sm italic">"I ran my pitch deck through this before meeting a16z. The AI asked the EXACT same risk questions the partners did. I was prepared."</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="pricing" class="py-32 relative z-10">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-20 reveal">
+                <h2 class="text-4xl md:text-5xl font-bold tracking-tight mb-4">A Fraction of Angel Money</h2>
+                <p class="text-slate-400">Cheaper than building the wrong product.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto items-center">
+                <div class="glass-panel p-8 rounded-2xl reveal">
+                    <h3 class="text-lg font-medium text-slate-400 mb-2">Masochist (Free)</h3>
+                    <div class="text-4xl font-bold mb-6">$0<span class="text-lg text-slate-500 font-normal">/mo</span></div>
+                    <ul class="space-y-4 mb-8 text-sm text-slate-300">
+                        <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>1 Basic Idea Roast</li>
+                        <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Public Competitor Scan</li>
+                        <li class="flex items-center gap-3 opacity-30"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>GTM Strategy</li>
+                    </ul>
+                    <button class="w-full py-3 rounded-lg border border-white/10 hover:bg-white/5 transition-colors font-medium text-sm">Get Roasted</button>
+                </div>
+
+                <div class="glow-border-wrapper reveal md:-translate-y-4 shadow-[0_0_50px_rgba(124,58,237,0.2)]">
+                    <div class="p-8 flex flex-col">
+                        <div class="absolute top-0 right-0 bg-gradient-to-l from-accent to-accentGlow text-xs font-bold px-3 py-1 rounded-bl-lg rounded-tr-lg text-white">POPULAR</div>
+                        <h3 class="text-lg font-medium text-white mb-2">Founder Pro</h3>
+                        <div class="text-4xl font-bold mb-6 text-white">$49<span class="text-lg text-slate-400 font-normal">/mo</span></div>
+                        <ul class="space-y-4 mb-8 text-sm text-slate-200 flex-grow">
+                            <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Unlimited Deep Roasts</li>
+                            <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Pitch Deck Analysis</li>
+                            <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Technical Feasibility Report</li>
+                            <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accentGlow" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>GTM Strategy Generator</li>
+                        </ul>
+                        <button class="w-full py-3 rounded-lg bg-gradient-to-r from-accent to-accentGlow text-white hover:shadow-[0_0_20px_rgba(139,92,246,0.4)] transition-all font-semibold mt-auto">Start Validation</button>
+                    </div>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl reveal">
+                    <h3 class="text-lg font-medium text-slate-400 mb-2">Syndicate / VC</h3>
+                    <div class="text-4xl font-bold mb-6">$499<span class="text-lg text-slate-500 font-normal">/mo</span></div>
+                    <ul class="space-y-4 mb-8 text-sm text-slate-300">
+                        <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Batch Portfolio Analysis</li>
+                        <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Custom API Access</li>
+                        <li class="flex items-center gap-3"><svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>Data Room Scraping</li>
+                    </ul>
+                    <button class="w-full py-3 rounded-lg border border-white/10 hover:bg-white/5 transition-colors font-medium text-sm">Contact Sales</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="py-32 relative z-10 overflow-hidden">
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-accent mix-blend-screen filter blur-[200px] opacity-30 pointer-events-none"></div>
+        
+        <div class="max-w-4xl mx-auto px-6 text-center relative reveal">
+            <h2 class="text-5xl md:text-7xl font-black tracking-tighter mb-8 text-white">Stop Deluding Yourself.</h2>
+            <p class="text-xl text-slate-300 mb-10 font-light">Find out if your idea is brilliant or garbage in 60 seconds.</p>
+            <button class="px-10 py-5 bg-white text-black rounded-full font-bold text-lg hover:scale-105 transition-transform shadow-[0_0_40px_rgba(255,255,255,0.3)]">
+                Deploy AI Roast Engine
+            </button>
+        </div>
+    </section>
+
+    <footer class="border-t border-white/10 bg-[#02040A] py-12 relative z-10">
+        <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-lg text-white">Founder Roast<span class="text-accentGlow">.ai</span></span>
+            </div>
+            <div class="flex gap-6 text-sm text-slate-500">
+                <a href="#" class="hover:text-white transition-colors">Twitter</a>
+                <a href="#" class="hover:text-white transition-colors">GitHub</a>
+                <a href="#" class="hover:text-white transition-colors">Privacy</a>
+                <a href="#" class="hover:text-white transition-colors">Terms</a>
+            </div>
+            <p class="text-slate-600 text-sm">© 2026 Founder Roast AI. All feelings hurt reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // 1. Cursor Spotlight Effect
+            const spotlight = document.getElementById('spotlight');
+            window.addEventListener('mousemove', (e) => {
+                spotlight.style.setProperty('--x', `${e.clientX}px`);
+                spotlight.style.setProperty('--y', `${e.clientY}px`);
+            });
+
+            // 2. 3D Tilt Effect on Cards
+            const tiltCards = document.querySelectorAll('.tilt-card');
+            tiltCards.forEach(card => {
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    
+                    const rotateX = ((y - centerY) / centerY) * -8;
+                    const rotateY = ((x - centerX) / centerX) * 8;
+                    
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                });
+                
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+                });
+            });
+
+            // 3. Scroll Reveal Animation
+            const observerOptions = {
+                threshold: 0.1,
+                rootMargin: "0px 0px -50px 0px"
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('active');
+                    }
+                });
+            }, observerOptions);
+
+            document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+            // 4. AI Terminal Typing Animation
+            const terminalLines = [
+                "> Initializing Roast Engine v4.0...",
+                "> Connecting to synthetic VC neural net...",
+                "> Scraping competitor landscape...",
+                "[WARN] 14,291 competitors found building the exact same thing.",
+                "> Analyzing target market size...",
+                "[ERROR] TAM is completely hallucinated. Actual TAM: $450.00",
+                "> Running technical feasibility scan...",
+                "> Calculating survival probability...",
+                " ",
+                "VERDICT: Idea is scientifically flawed.",
+                "SCORE: 12/100 (Do Not Build)",
+                "RECOMMENDATION: Pivot immediately or return to day job."
+            ];
+
+            const terminalBody = document.getElementById('terminal-content');
+            const typingIndicator = document.getElementById('terminal-typing');
+            let hasTyped = false;
+
+            const typeLines = async () => {
+                for (let i = 0; i < terminalLines.length; i++) {
+                    const line = terminalLines[i];
+                    const lineDiv = document.createElement('div');
+                    
+                    // Color coding specific lines
+                    if (line.includes('[ERROR]') || line.includes('VERDICT')) {
+                        lineDiv.className = 'text-red-400 mt-2';
+                    } else if (line.includes('[WARN]')) {
+                        lineDiv.className = 'text-yellow-400';
+                    } else if (line.includes('SCORE')) {
+                        lineDiv.className = 'text-accentGlow font-bold text-lg mt-2';
+                    } else if (line.trim() === '') {
+                        lineDiv.className = 'h-4'; // Spacing
+                    } else {
+                        lineDiv.className = 'text-slate-300 opacity-80';
+                    }
+
+                    terminalBody.appendChild(lineDiv);
+                    typingIndicator.className = 'cursor inline-block ml-1';
+                    
+                    // Type out characters
+                    for (let j = 0; j < line.length; j++) {
+                        lineDiv.innerHTML += line.charAt(j);
+                        await new Promise(r => setTimeout(r, Math.random() * 30 + 10)); // Typo speed
+                    }
+                    
+                    await new Promise(r => setTimeout(r, 400)); // Pause between lines
+                }
+                typingIndicator.style.display = 'none'; // Hide cursor at end
+            };
+
+            // Trigger typing only when terminal is visible
+            const terminalObserver = new IntersectionObserver((entries) => {
+                if (entries[0].isIntersecting && !hasTyped) {
+                    hasTyped = true;
+                    setTimeout(typeLines, 500);
+                }
+            }, { threshold: 0.5 });
+
+            terminalObserver.observe(document.getElementById('engine'));
+        });
+    </script>
+</body>
+</html>

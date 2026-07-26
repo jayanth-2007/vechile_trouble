@@ -1,0 +1,531 @@
+# Vehicle Trouble 🚗🔧
+
+**Vehicle Trouble** is a startup-focused web platform that provides on-demand vehicle services such as mechanic assistance, emergency fuel delivery, and professional car washing. The platform connects customers with nearby mechanics through an admin-managed workflow while offering online payments and subscription plans.
+
+---
+
+# 📖 Table of Contents
+
+* Overview
+* Features
+* Tech Stack
+* System Architecture
+* User Roles
+* Project Structure
+* Database Design
+* Installation
+* Running the Project
+* Screenshots
+* API Endpoints
+* Future Roadmap
+* Security
+* Deployment
+* License
+* Author
+
+---
+
+# 🚀 Overview
+
+Vehicle Trouble aims to become the **Urban Company for vehicle services**.
+
+Customers can request roadside assistance, fuel delivery, or book car washing services from anywhere in Hyderabad. Administrators manage requests and assign mechanics, while mechanics receive jobs through their dedicated dashboard.
+
+---
+
+# ✨ Features
+
+## Customer
+
+* User Registration
+* Login Authentication
+* Book Mechanic
+* Emergency Fuel Delivery
+* Car Wash Booking
+* Live Location Selection
+* Booking History
+* Track Booking Status
+* Online Payment
+* Subscription Plans
+* Profile Management
+
+---
+
+## Mechanic
+
+* Login
+* View Assigned Jobs
+* Accept Jobs
+* Update Job Status
+* Complete Service
+* View Customer Location
+* Route Navigation (Upcoming)
+
+---
+
+## Admin
+
+* Dashboard
+* View All Bookings
+* Assign Mechanics
+* Update Booking Status
+* View Payments
+* Manage Customers
+* Manage Mechanics
+* Analytics Dashboard (Upcoming)
+
+---
+
+# 🛠 Tech Stack
+
+## Frontend
+
+* HTML5
+* CSS3
+* JavaScript (Vanilla)
+
+## Backend
+
+* Python
+* Flask
+
+## Database
+
+* MySQL
+
+## Maps
+
+* Leaflet
+* OpenStreetMap
+
+## Payment
+
+* Razorpay
+
+## Tools
+
+* VS Code
+* Git
+* GitHub
+* Postman
+
+---
+
+# 🏗 System Architecture
+
+```
+Customer
+      │
+      ▼
+HTML + CSS + JavaScript
+      │
+      ▼
+Flask REST API
+      │
+      ▼
+MySQL Database
+      │
+      ▼
+Admin Dashboard
+      │
+      ▼
+Mechanic Dashboard
+```
+
+---
+
+# 👥 User Roles
+
+## Customer
+
+* Register
+* Login
+* Book Services
+* Make Payment
+* Track Booking
+* View History
+
+---
+
+## Admin
+
+* Login
+* View Bookings
+* Assign Mechanics
+* Update Status
+* View Revenue
+
+---
+
+## Mechanic
+
+* Login
+* View Jobs
+* Accept Jobs
+* Complete Jobs
+
+---
+
+# 📂 Project Structure
+
+```
+Vehicle-Trouble/
+
+│
+├── backend/
+│   ├── app.py
+│   ├── requirements.txt
+│   └── database.sql
+│
+├── frontend/
+│   │
+│   ├── css/
+│   │     style.css
+│   │
+│   ├── js/
+│   │     auth.js
+│   │     booking.js
+│   │     admin.js
+│   │     mechanic.js
+│   │     map.js
+│   │
+│   ├── index.html
+│   ├── login.html
+│   ├── register.html
+│   ├── customer.html
+│   ├── mechanic.html
+│   ├── admin.html
+│   └── my-bookings.html
+│
+└── README.md
+```
+
+---
+
+# 🗄 Database Tables
+
+## Users
+
+```
+id
+name
+email
+password
+role
+created_at
+```
+
+---
+
+## Bookings
+
+```
+id
+customer_name
+customer_email
+service_type
+vehicle_type
+location
+latitude
+longitude
+issue_text
+status
+assigned_mechanic_email
+payment_status
+amount
+created_at
+```
+
+---
+
+## Future Tables
+
+* subscriptions
+* payments
+* notifications
+* reviews
+* vehicles
+* coupons
+
+---
+
+# ⚙ Installation
+
+## Clone Repository
+
+```bash
+git clone https://github.com/yourusername/vehicle-trouble.git
+```
+
+---
+
+## Backend
+
+```bash
+cd backend
+
+pip install -r requirements.txt
+
+python app.py
+```
+
+---
+
+## Frontend
+
+Open
+
+```
+frontend/index.html
+```
+
+or run using
+
+```
+Live Server
+```
+
+---
+
+## Database
+
+Create
+
+```
+vehicle_trouble
+```
+
+Import
+
+```
+database.sql
+```
+
+---
+
+# 🌐 Running
+
+Backend
+
+```
+http://127.0.0.1:5000
+```
+
+Frontend
+
+```
+http://127.0.0.1:5500
+```
+
+---
+
+# 📡 API Endpoints
+
+## Authentication
+
+```
+POST /api/register
+
+POST /api/login
+```
+
+---
+
+## Booking
+
+```
+POST /api/bookings
+
+GET /api/bookings/<email>
+```
+
+---
+
+## Admin
+
+```
+GET /api/admin/bookings
+
+PUT /api/admin/bookings/<id>
+```
+
+---
+
+## Mechanic
+
+```
+GET /api/mechanic/bookings/<email>
+
+PUT /api/mechanic/bookings/<id>
+```
+
+---
+
+## Payments
+
+```
+POST /api/payments/create-order
+
+POST /api/payments/verify
+```
+
+---
+
+# 💳 Payment Flow
+
+Customer
+
+↓
+
+Booking Created
+
+↓
+
+Razorpay Checkout
+
+↓
+
+Payment Verification
+
+↓
+
+Booking Confirmed
+
+↓
+
+Mechanic Assigned
+
+---
+
+# 🗺 Maps
+
+Current
+
+* Leaflet
+* OpenStreetMap
+* Location Picker
+
+Upcoming
+
+* Live Mechanic Tracking
+* Route Navigation
+* ETA Calculation
+
+---
+
+# 🔒 Security
+
+Current
+
+* Role-based Login
+* SQL Parameterized Queries
+* Session via Local Storage
+
+Planned Improvements
+
+* Password Hashing (bcrypt)
+* JWT Authentication
+* Environment Variables for Secrets
+* CSRF Protection
+* HTTPS Deployment
+* Rate Limiting
+
+---
+
+# 📈 Future Roadmap
+
+### Phase 1 (MVP)
+
+* ✅ Customer Login
+* ✅ Mechanic Login
+* ✅ Admin Login
+* ✅ Booking System
+* ✅ Maps
+* ✅ Payment Integration
+* ✅ Admin Assignment
+
+---
+
+### Phase 2
+
+* Live Mechanic Tracking
+* Push Notifications
+* Chat System
+* Rating & Reviews
+* Wallet
+
+---
+
+### Phase 3
+
+* AI-Based Mechanic Recommendation
+* Predictive Maintenance
+* Fleet Management
+* Business Dashboard
+* Mobile App (Android & iOS)
+
+---
+
+# 🚀 Deployment
+
+Recommended Stack
+
+Frontend
+
+* Vercel
+* Netlify
+
+Backend
+
+* Render
+* Railway
+
+Database
+
+* MySQL
+* PlanetScale
+
+Storage
+
+* Cloudinary
+
+Maps
+
+* OpenStreetMap
+* Google Maps (optional)
+
+---
+
+# 🤝 Contributing
+
+Contributions are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Commit your changes.
+4. Push to your branch.
+5. Open a Pull Request.
+
+---
+
+# 📜 License
+
+This project is intended for educational purposes and startup prototyping. Choose an appropriate open-source license (such as MIT) before public release.
+
+---
+
+# 👨‍💻 Author
+
+**M. Jayanth Chowdary**
+
+B.Tech CSE (AI & ML)
+
+Startup Project: **Vehicle Trouble**
+
+Hyderabad, India
+
+---
+
+# ⭐ Vision
+
+**Vehicle Trouble** aims to simplify roadside assistance and vehicle maintenance by providing a single platform where users can instantly book mechanics, emergency fuel delivery, and car wash services. The long-term vision is to evolve into a scalable, technology-driven mobility services platform serving cities across India.

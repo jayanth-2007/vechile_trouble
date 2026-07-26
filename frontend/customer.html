@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Vehicle Trouble - Customer Dashboard</title>
+
+<link rel="stylesheet" href="css/style.css">
+
+<link
+rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<link
+rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+/>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+</head>
+
+<body>
+
+<nav class="navbar">
+
+<div class="logo">
+<i class="fa-solid fa-car"></i>
+Vehicle Trouble
+</div>
+
+<div class="nav-links">
+
+<a href="#">
+Dashboard
+</a>
+
+<a href="#">
+Bookings
+</a>
+
+<a href="#">
+Support
+</a>
+
+<a href="#"
+onclick="logout()">
+Logout
+</a>
+
+</div>
+
+</nav>
+
+<div class="dashboard-container">
+
+<!-- Welcome -->
+
+<section class="welcome-section">
+
+<h1>
+Welcome Back
+</h1>
+
+<p id="welcomeText"></p>
+
+</section>
+
+<!-- Stats -->
+
+<section class="stats-grid">
+
+<div class="stat-card">
+
+<h3>
+Active Jobs
+</h3>
+
+<span id="activeCount">
+0
+</span>
+
+</div>
+
+<div class="stat-card">
+
+<h3>
+Completed
+</h3>
+
+<span id="completedCount">
+0
+</span>
+
+</div>
+
+<div class="stat-card">
+
+<h3>
+Total Bookings
+</h3>
+
+<span id="totalCount">
+0
+</span>
+
+</div>
+
+</section>
+
+<!-- Tabs -->
+
+<div class="page-tabs">
+
+<button
+type="button"
+class="page-tab-btn active"
+id="bookingTabBtn">
+
+New Booking
+
+</button>
+
+<button
+type="button"
+class="page-tab-btn"
+id="trackTabBtn">
+
+Track Services
+
+</button>
+
+</div>
+
+<!-- Booking Tab -->
+
+<div
+id="bookingTab"
+class="tab-content active">
+
+<!-- Service Cards -->
+
+<div class="service-cards">
+
+<div
+class="service-card"
+data-service="mechanic">
+
+<div class="service-icon">
+🔧
+</div>
+
+<h3>
+Mechanic
+</h3>
+
+<p>
+Roadside assistance
+</p>
+
+</div>
+
+<div
+class="service-card"
+data-service="refuel">
+
+<div class="service-icon">
+⛽
+</div>
+
+<h3>
+Refuel
+</h3>
+
+<p>
+Fuel delivery
+</p>
+
+</div>
+
+<div
+class="service-card"
+data-service="car_wash">
+
+<div class="service-icon">
+🚗
+</div>
+
+<h3>
+Car Wash
+</h3>
+
+<p>
+Professional wash
+</p>
+
+</div>
+
+</div>
+
+<!-- Booking Form -->
+
+<div class="card">
+
+<h2>
+Book Service
+</h2>
+
+<form id="bookingForm">
+
+<input
+type="text"
+id="customerName"
+placeholder="Your Name"
+required>
+
+<input
+type="email"
+id="customerEmail"
+readonly
+required>
+
+<!-- hidden for JS -->
+
+<select
+id="serviceType"
+style="display:none"
+required>
+
+<option value="">
+Select Service
+</option>
+
+<option value="mechanic">
+Mechanic
+</option>
+
+<option value="refuel">
+Refuel
+</option>
+
+<option value="car_wash">
+Car Wash
+</option>
+
+</select>
+
+<select
+id="vehicleType"
+required>
+
+<option value="">
+Vehicle Type
+</option>
+
+<option value="Bike">
+Bike
+</option>
+
+<option value="Car">
+Car
+</option>
+
+<option value="SUV">
+SUV
+</option>
+
+</select>
+
+<!-- Refuel -->
+
+<div
+id="fuelSection"
+class="extra-section">
+
+<select id="fuelType">
+
+<option value="">
+Fuel Type
+</option>
+
+<option value="petrol">
+Petrol
+</option>
+
+<option value="diesel">
+Diesel
+</option>
+
+</select>
+
+<input
+type="number"
+id="litres"
+placeholder="Litres Required">
+
+</div>
+
+<!-- Car Wash -->
+
+<div
+id="carWashSection"
+class="extra-section">
+
+<select id="subscriptionType">
+
+<option value="one_time">
+One Time Wash
+</option>
+
+<option value="weekly">
+Weekly Plan
+</option>
+
+<option value="monthly">
+Monthly Plan
+</option>
+
+</select>
+
+</div>
+
+<div
+id="pricePreview"
+class="price-preview">
+
+</div>
+
+<input
+type="text"
+id="location"
+placeholder="Selected Location"
+readonly>
+
+<input
+type="text"
+id="latitude"
+readonly
+placeholder="Latitude">
+
+<input
+type="text"
+id="longitude"
+readonly
+placeholder="Longitude">
+
+<button
+type="button"
+id="liveLocationBtn">
+
+Use My Live Location
+
+</button>
+
+<div id="map"></div>
+
+<textarea
+id="issueText"
+rows="4"
+placeholder="Describe issue">
+
+</textarea>
+
+<button
+type="submit"
+class="primary-btn">
+
+Book Service
+
+</button>
+
+</form>
+
+<p id="bookingMsg"></p>
+
+<div
+id="paymentSection"
+style="display:none; margin-top:20px;">
+
+<button
+id="payNowBtn"
+type="button"
+class="success-btn">
+
+Pay Now
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<!-- Tracking Tab -->
+
+<div
+id="trackTab"
+class="tab-content">
+
+<div class="card">
+
+<div class="tracking-header">
+
+<h2>
+My Bookings
+</h2>
+
+<button
+type="button"
+id="refreshBookingsBtn">
+
+Refresh
+
+</button>
+
+</div>
+
+<div id="myBookingsList">
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+<!-- Toast -->
+
+<div id="toastContainer"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script src="js/config.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/map.js"></script>
+<script src="js/booking.js"></script>
+
+<script>
+
+const user =
+JSON.parse(
+localStorage.getItem(
+"vehicleTroubleUser"
+)
+);
+
+if(
+!user ||
+user.role !== "customer"
+){
+
+alert(
+"Please login as customer"
+);
+
+window.location.href =
+"login.html";
+
+}
+else{
+
+document.getElementById(
+"welcomeText"
+).innerText =
+`${user.name} (${user.email})`;
+
+document.getElementById(
+"customerName"
+).value =
+user.name;
+
+document.getElementById(
+"customerEmail"
+).value =
+user.email;
+
+}
+
+</script>
+
+</body>
+</html>
