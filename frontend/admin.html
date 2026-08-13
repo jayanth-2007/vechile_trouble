@@ -3,44 +3,456 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Dashboard - Vehicle Trouble</title>
+  <title>Admin Panel - Vehicle Trouble</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <!-- Custom Style -->
   <link rel="stylesheet" href="css/style.css" />
+  <style>
+    body {
+      background: var(--bg-primary) !important;
+      color: var(--text-primary);
+    }
+    #wrapper {
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+    }
+    #sidebar-wrapper {
+      width: 280px;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      transition: var(--transition);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+    }
+    #sidebar-wrapper .sidebar-heading {
+      padding: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    #sidebar-wrapper .nav-pills {
+      width: 100%;
+    }
+    #sidebar-wrapper .nav-link {
+      padding: 14px 20px;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      font-weight: 500;
+      transition: var(--transition);
+      text-align: left;
+      border-radius: 8px;
+      margin: 4px 16px;
+      display: flex;
+      align-items: center;
+      width: calc(100% - 32px);
+    }
+    #sidebar-wrapper .nav-link:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    #sidebar-wrapper .nav-link.active {
+      color: var(--text-primary) !important;
+      background: rgba(230, 57, 70, 0.12) !important;
+      border-left: 4px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      margin-left: 0;
+      padding-left: 20px;
+      width: calc(100% - 16px);
+    }
+    #page-content-wrapper {
+      flex-grow: 1;
+      width: 100%;
+      min-width: 0;
+      background: var(--bg-primary);
+      display: flex;
+      flex-direction: column;
+    }
+    .navbar-dashboard {
+      background: rgba(24, 26, 32, 0.6) !important;
+      backdrop-filter: var(--glass-blur);
+      border-bottom: 1px solid var(--border);
+    }
+    
+    @media (max-width: 992px) {
+      #sidebar-wrapper {
+        position: fixed;
+        height: 100vh;
+        margin-left: -280px;
+      }
+      #wrapper.toggled #sidebar-wrapper {
+        margin-left: 0;
+      }
+    }
+  </style>
 </head>
 <body>
-  <nav>
-    <h2>Vehicle Trouble</h2>
-    <div>
-      <a href="admin.html">Admin Dashboard</a>
-      <a href="#" onclick="logout()">Logout</a>
+
+  <div id="wrapper">
+    <!-- Left Sidebar Navigation -->
+    <div id="sidebar-wrapper" class="py-4 justify-content-between">
+      <div>
+        <div class="sidebar-heading mb-4">
+          <h4 class="fw-bold mb-0 text-light">
+            <i class="fa-solid fa-screwdriver-wrench text-indigo me-2"></i>Admin Area
+          </h4>
+          <span class="text-muted small" id="adminWelcome">Welcome Admin</span>
+        </div>
+        
+        <div class="nav flex-column nav-pills" id="adminTabs" role="tablist" aria-orientation="vertical">
+          <button class="nav-link active mb-2" id="dash-tab" data-bs-toggle="pill" data-bs-target="#dashContent" type="button" role="tab">
+            <i class="fa-solid fa-chart-line me-3"></i>Analytics
+          </button>
+          <button class="nav-link mb-2" id="bookings-tab" data-bs-toggle="pill" data-bs-target="#bookingsContent" type="button" role="tab">
+            <i class="fa-solid fa-list-check me-3"></i>Manage Bookings
+          </button>
+          <button class="nav-link mb-2" id="mechanics-tab" data-bs-toggle="pill" data-bs-target="#mechanicsContent" type="button" role="tab">
+            <i class="fa-solid fa-user-gear me-3"></i>Manage Mechanics
+          </button>
+          <button class="nav-link mb-2" id="customers-tab" data-bs-toggle="pill" data-bs-target="#customersContent" type="button" role="tab">
+            <i class="fa-solid fa-users me-3"></i>View Customers
+          </button>
+          <button class="nav-link mb-2" id="packages-tab" data-bs-toggle="pill" data-bs-target="#packagesContent" type="button" role="tab">
+            <i class="fa-solid fa-indian-rupee-sign me-3"></i>Manage Pricing
+          </button>
+        </div>
+      </div>
+      
+      <div class="px-4 mt-auto">
+        <button class="btn btn-sm btn-outline-light w-100 mb-3" id="themeToggleBtn">
+          <i class="fa-solid fa-moon me-2"></i>Theme Mode
+        </button>
+        <button class="btn btn-danger w-100" onclick="logout()">
+          <i class="fa-solid fa-right-from-bracket me-2"></i>Sign Out
+        </button>
+      </div>
     </div>
-  </nav>
 
-  <div class="form-container" style="max-width: 1200px;">
-    <h2>All Bookings</h2>
-    <p id="adminWelcome"></p>
-    <button onclick="loadAllBookings()">Refresh Bookings</button>
+    <!-- Page Content Wrapper -->
+    <div id="page-content-wrapper">
+      <!-- Header Dashboard Top Navbar -->
+      <nav class="navbar navbar-expand-lg navbar-dark navbar-dashboard px-4 py-3 sticky-top">
+        <div class="container-fluid p-0">
+          <button class="btn btn-outline-light d-lg-none me-3" id="menu-toggle">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <span class="navbar-text text-light fw-semibold fs-5">System Admin Control Center</span>
+          <div class="ms-auto d-flex align-items-center">
+            <button class="btn btn-danger btn-sm px-4 d-none d-sm-inline-block" onclick="logout()">
+              <i class="fa-solid fa-right-from-bracket me-2"></i>Sign Out
+            </button>
+          </div>
+        </div>
+      </nav>
 
-    <table id="adminBookingsTable" border="1" cellpadding="10" cellspacing="0" width="100%" style="margin-top: 20px;">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Name</th>
-          <th>Email</th>
-          <th>Service</th>
-          <th>Vehicle</th>
-          <th>Location</th>
-          <th>Issue</th>
-          <th>Status</th>
-          <th>Payment</th>
-          <th>Assigned Mechanic</th>
-          <th>Update</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+      <!-- Main Contents Area -->
+      <div class="container-fluid p-4">
+        <div class="tab-content" id="adminTabsContent">
+          
+          <!-- Tab 1: Analytics Dashboard -->
+          <div class="tab-pane fade show active" id="dashContent" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap">
+              <h2 class="fw-bold text-light mb-2">Business Analytics Overview</h2>
+              <button class="btn btn-indigo refresh-stats-btn mb-2">
+                <i class="fa-solid fa-arrows-rotate me-2"></i>Refresh Dashboard
+              </button>
+            </div>
+
+            <!-- Stats grid overview cards -->
+            <div class="row g-3 mb-4">
+              <div class="col-lg-3 col-sm-6">
+                <div class="glass-panel stat-card-custom">
+                  <h6 class="text-muted small">Today's Revenue</h6>
+                  <h3 class="fw-bold text-success" id="statTodayRev">₹0.00</h3>
+                  <i class="fa-solid fa-wallet stat-card-icon text-success"></i>
+                </div>
+              </div>
+              <div class="col-lg-3 col-sm-6">
+                <div class="glass-panel stat-card-custom">
+                  <h6 class="text-muted small">Today's Bookings</h6>
+                  <h3 class="fw-bold text-indigo" id="statTodayBookings">0</h3>
+                  <i class="fa-solid fa-calendar-day stat-card-icon text-indigo"></i>
+                </div>
+              </div>
+              <div class="col-lg-3 col-sm-6">
+                <div class="glass-panel stat-card-custom">
+                  <h6 class="text-muted small">Pending Jobs</h6>
+                  <h3 class="fw-bold text-warning" id="statPendingJobs">0</h3>
+                  <i class="fa-solid fa-triangle-exclamation stat-card-icon text-warning"></i>
+                </div>
+              </div>
+              <div class="col-lg-3 col-sm-6">
+                <div class="glass-panel stat-card-custom">
+                  <h6 class="text-muted small">Mechanics Online</h6>
+                  <h3 class="fw-bold text-primary" id="statMechanicsOnline">0</h3>
+                  <i class="fa-solid fa-users-gear stat-card-icon text-primary"></i>
+                </div>
+              </div>
+            </div>
+
+            <!-- Analytics charts visualizers -->
+            <div class="row g-4 mb-4">
+              <div class="col-lg-8 col-md-12">
+                <div class="glass-panel p-4">
+                  <h5 class="fw-bold text-light mb-3">
+                    <i class="fa-solid fa-chart-line text-indigo me-2"></i>Monthly Revenue Statistics
+                  </h5>
+                  <div style="position: relative; height: 320px;">
+                    <canvas id="monthlyRevChart"></canvas>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-4 col-md-12">
+                <div class="glass-panel p-4">
+                  <h5 class="fw-bold text-light mb-3">
+                    <i class="fa-solid fa-chart-pie text-indigo me-2"></i>Service Types Distribution
+                  </h5>
+                  <div style="position: relative; height: 320px;">
+                    <canvas id="serviceDistChart"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent logs grids -->
+            <div class="row g-4">
+              <div class="col-md-6 col-sm-12">
+                <div class="glass-panel p-4">
+                  <h5 class="fw-bold text-light mb-3">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo me-2"></i>Recent Transactions
+                  </h5>
+                  <div class="list-group list-group-flush" id="recentPaymentsList">
+                    <!-- Javascript dynamic insert -->
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6 col-sm-12">
+                <div class="glass-panel p-4">
+                  <h5 class="fw-bold text-light mb-3">
+                    <i class="fa-solid fa-user-plus text-indigo me-2"></i>New Customer Signups
+                  </h5>
+                  <div class="list-group list-group-flush" id="recentCustomersList">
+                    <!-- Javascript dynamic insert -->
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Manage Bookings Panel -->
+          <div class="tab-pane fade" id="bookingsContent" role="tabpanel">
+            <div class="glass-panel p-4">
+              <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap">
+                <h3 class="fw-bold text-light mb-2">Customer Booking Orders</h3>
+                <button class="btn btn-indigo mb-2" id="refreshBookingsBtn">
+                  <i class="fa-solid fa-rotate me-2"></i>Refresh Bookings
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-custom align-middle" id="adminBookingsTable">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Customer Name</th>
+                      <th>Email</th>
+                      <th>Service Type</th>
+                      <th>Vehicle</th>
+                      <th>Location</th>
+                      <th>Issue Description</th>
+                      <th>Update Status</th>
+                      <th>Payment</th>
+                      <th>Assigned Mechanic Email</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <!-- Dynamically Javascript populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Manage Mechanics Registry Panel -->
+          <div class="tab-pane fade" id="mechanicsContent" role="tabpanel">
+            <div class="row">
+              <div class="col-lg-8 mb-4">
+                <div class="glass-panel p-4">
+                  <h3 class="fw-bold text-light mb-4"><i class="fa-solid fa-user-gear text-indigo me-2"></i>Registered Mechanics</h3>
+                  <div class="table-responsive">
+                    <table class="table table-custom align-middle" id="mechanicsTable">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>Mechanic Name</th>
+                          <th>Email</th>
+                          <th>Phone</th>
+                          <th>Coordinates</th>
+                          <th>Duty Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody id="adminMechanicList">
+                        <!-- Dynamically Javascript populated -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Create / Update Mechanic registry card form -->
+              <div class="col-lg-4">
+                <div class="glass-panel p-4">
+                  <h5 class="fw-bold text-light mb-3" id="mechFormTitle">
+                    <i class="fa-solid fa-user-plus text-indigo me-2"></i>Add Mechanic Profile
+                  </h5>
+                  <form id="addMechanicForm">
+                    <input type="hidden" id="editMechId">
+                    <div class="mb-3">
+                      <label class="form-label text-muted small">Full Name</label>
+                      <input type="text" id="mechName" class="form-control form-control-custom" required>
+                    </div>
+                    <div class="mb-3" id="mechEmailWrapper">
+                      <label class="form-label text-muted small">Email address</label>
+                      <input type="email" id="mechEmail" class="form-control form-control-custom" required>
+                    </div>
+                    <div class="mb-3" id="mechPassWrapper">
+                      <label class="form-label text-muted small">Portal Login Password</label>
+                      <input type="password" id="mechPass" class="form-control form-control-custom" placeholder="e.g. 1234">
+                    </div>
+                    <div class="mb-3">
+                      <label class="form-label text-muted small">Contact Phone Number</label>
+                      <input type="text" id="mechPhone" class="form-control form-control-custom" required>
+                    </div>
+                    <div class="mb-4">
+                      <label class="form-label text-muted small">Current Duty Status</label>
+                      <select id="mechStatus" class="form-select form-control-custom" required>
+                        <option value="available">Available</option>
+                        <option value="busy">Busy</option>
+                        <option value="offline">Offline</option>
+                      </select>
+                    </div>
+                    <button type="submit" class="btn btn-grad-primary w-100 py-3" id="mechSubmitBtn">Register Profile</button>
+                    <button type="button" class="btn btn-outline-light w-100 mt-2 d-none" id="cancelMechEditBtn">Cancel Edit</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: View Customer List Panel -->
+          <div class="tab-pane fade" id="customersContent" role="tabpanel">
+            <div class="glass-panel p-4">
+              <h3 class="fw-bold text-light mb-4"><i class="fa-solid fa-users text-indigo me-2"></i>Registered Customers</h3>
+              <div class="table-responsive">
+                <table class="table table-custom align-middle" id="customersTable">
+                  <thead>
+                    <tr>
+                      <th>Customer ID</th>
+                      <th>Customer Name</th>
+                      <th>Email Address</th>
+                      <th>Registered At</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminCustomerList">
+                    <!-- Dynamically Javascript populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 5: Manage Pricing Cards Panel -->
+          <div class="tab-pane fade" id="packagesContent" role="tabpanel">
+            <div class="glass-panel p-4">
+              <h3 class="fw-bold text-light mb-4"><i class="fa-solid fa-indian-rupee-sign text-indigo me-2"></i>Service & Packages Rate Cards</h3>
+              <div class="table-responsive">
+                <table class="table table-custom align-middle" id="packagesTable">
+                  <thead>
+                    <tr>
+                      <th>Package ID</th>
+                      <th>Package Name</th>
+                      <th>Service Type</th>
+                      <th>Pricing Flat Rate</th>
+                      <th>Description</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminPackageList">
+                    <!-- Dynamically Javascript populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
   </div>
-<script src="js/config.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/admin.js"></script>
+
+  <!-- Modal edit pricing packages -->
+  <div class="modal fade" id="editPackageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content glass-panel p-4" style="background: var(--bg-primary); color: var(--text-primary);">
+        <h4 class="fw-bold text-center mb-3 text-light">Update Service Pricing</h4>
+        <form id="editPackageForm">
+          <input type="hidden" id="editPkgId">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Price Rate (INR)</label>
+            <input type="number" step="0.01" id="editPkgPrice" class="form-control form-control-custom" required>
+          </div>
+          <div class="mb-4">
+            <label class="form-label text-muted small">Description</label>
+            <textarea id="editPkgDesc" class="form-control form-control-custom" rows="3" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-grad-primary w-100 py-3">Save Price Rate</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container-custom"></div>
+
+  <!-- Chart.js Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/admin.js"></script>
+  
+  <script>
+    // Authentication local guard check
+    const adminUser = JSON.parse(localStorage.getItem("vehicleTroubleUser"));
+    if (!adminUser || adminUser.role !== "admin") {
+        alert("Please login as administrator");
+        window.location.href = "login.html";
+    } else {
+        document.getElementById("adminWelcome").innerText = `Welcome, ${adminUser.name}`;
+    }
+
+    // Sidebar navigation toggler for mobile viewports
+    const menuToggle = document.getElementById("menu-toggle");
+    if (menuToggle) {
+      menuToggle.addEventListener("click", function(e) {
+        e.preventDefault();
+        document.getElementById("wrapper").classList.toggle("toggled");
+      });
+    }
+
+    // Close mobile drawer when link is clicked
+    document.querySelectorAll("#sidebar-wrapper .nav-link").forEach(item => {
+      item.addEventListener("click", () => {
+        if (window.innerWidth <= 992) {
+          document.getElementById("wrapper").classList.remove("toggled");
+        }
+      });
+    });
+  </script>
 </body>
 </html>

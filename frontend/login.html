@@ -3,108 +3,137 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login / Register - Vehicle Trouble</title>
+  <title>Login & Register - Vehicle Trouble</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <!-- Custom Style -->
   <link rel="stylesheet" href="css/style.css" />
   <style>
-    body {
-      background: #f3f4f6;
-      font-family: Arial, sans-serif;
-    }
-
-    .auth-wrapper {
-      max-width: 500px;
-      margin: 40px auto;
-      background: #fff;
-      padding: 24px;
-      border-radius: 12px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-    }
-
-    .auth-tabs {
+    body.auth-page {
       display: flex;
-      gap: 10px;
-      margin-bottom: 20px;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 40px 20px;
     }
-
-    .auth-tab-btn {
-      flex: 1;
-      padding: 10px;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      background: #e5e7eb;
-      font-weight: 600;
-    }
-
-    .auth-tab-btn.active {
-      background: #111827;
-      color: white;
-    }
-
-    .auth-section {
-      display: none;
-    }
-
-    .auth-section.active {
-      display: block;
-    }
-
-    form input,
-    form select,
-    form button {
+    .auth-card {
       width: 100%;
-      margin-top: 12px;
-      padding: 10px;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      box-sizing: border-box;
+      max-width: 480px;
+      padding: 40px;
+      border: 1px solid var(--border);
     }
-
-    .msg {
-      margin-top: 12px;
+    .nav-pills .nav-link {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-primary);
+      border-radius: 8px;
       font-weight: 600;
+      transition: var(--transition);
+    }
+    .nav-pills .nav-link.active {
+      background: var(--primary);
+      box-shadow: 0 4px 12px rgba(230, 57, 70, 0.3);
     }
   </style>
 </head>
-<body>
-  <div class="auth-wrapper">
-    <h2>Vehicle Trouble</h2>
+<body class="auth-page">
 
-    <div class="auth-tabs">
-      <button class="auth-tab-btn active" id="showLoginBtn" type="button">Login</button>
-      <button class="auth-tab-btn" id="showRegisterBtn" type="button">Register</button>
+  <div class="glass-panel auth-card" id="authCard">
+    <div class="text-center mb-4">
+      <h2 class="fw-bold"><i class="fa-solid fa-screwdriver-wrench text-indigo me-2"></i>Vehicle Trouble</h2>
+      <p class="text-muted small">On-Demand Vehicle Services</p>
     </div>
 
-    <div id="loginSection" class="auth-section active">
-      <h3>Login</h3>
-      <form id="loginForm">
-        <input type="email" id="loginEmail" placeholder="Email" required />
-        <input type="password" id="loginPassword" placeholder="Password" required />
+    <!-- Auth Tabs -->
+    <ul class="nav nav-pills nav-fill mb-4" id="pills-tab" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="showLoginBtn" data-bs-toggle="pill" data-bs-target="#loginSection" type="button">Login</button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="showRegisterBtn" data-bs-toggle="pill" data-bs-target="#registerSection" type="button">Register</button>
+      </li>
+    </ul>
 
-        <select id="loginRole" required>
-          <option value="customer">Customer</option>
-          <option value="mechanic">Mechanic</option>
-          <option value="admin">Admin</option>
-        </select>
+    <!-- Tab Content -->
+    <div class="tab-content" id="pills-tabContent">
+      <!-- Login -->
+      <div class="tab-pane fade show active" id="loginSection" role="tabpanel">
+        <h4 class="mb-3 fw-bold text-center text-light">Welcome Back</h4>
+        <form id="loginForm">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Email address</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-regular fa-envelope"></i></span>
+              <input type="email" id="loginEmail" class="form-control form-control-custom" placeholder="name@example.com" required autocomplete="email" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Password</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+              <input type="password" id="loginPassword" class="form-control form-control-custom" placeholder="••••••••" required autocomplete="current-password" />
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label text-muted small">Portal Login Role</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-solid fa-users"></i></span>
+              <select id="loginRole" class="form-select form-control-custom" required>
+                <option value="customer">Customer Dashboard</option>
+                <option value="mechanic">Mechanic Portal</option>
+                <option value="admin">Admin Dashboard</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-grad-primary w-100 py-3"><i class="fa-solid fa-right-to-bracket me-2"></i>Sign In</button>
+        </form>
+        <p id="loginMsg" class="text-center mt-3 fw-semibold small" style="color: var(--primary);"></p>
+      </div>
 
-        <button type="submit">Login</button>
-      </form>
-      <p id="loginMsg" class="msg"></p>
-    </div>
-
-    <div id="registerSection" class="auth-section">
-      <h3>Register</h3>
-      <form id="registerForm">
-        <input type="text" id="registerName" placeholder="Full Name" required />
-        <input type="email" id="registerEmail" placeholder="Email" required />
-        <input type="password" id="registerPassword" placeholder="Password" required />
-        <button type="submit">Register</button>
-      </form>
-      <p id="registerMsg" class="msg"></p>
+      <!-- Register -->
+      <div class="tab-pane fade" id="registerSection" role="tabpanel">
+        <h4 class="mb-3 fw-bold text-center text-light">Create Account</h4>
+        <form id="registerForm">
+          <div class="mb-3">
+            <label class="form-label text-muted small">Full Name</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-regular fa-user"></i></span>
+              <input type="text" id="registerName" class="form-control form-control-custom" placeholder="John Doe" required autocomplete="name" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Email address</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-regular fa-envelope"></i></span>
+              <input type="email" id="registerEmail" class="form-control form-control-custom" placeholder="john@example.com" required autocomplete="email" />
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label text-muted small">Password</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+              <input type="password" id="registerPassword" class="form-control form-control-custom" placeholder="••••••••" required autocomplete="new-password" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-grad-secondary w-100 py-3"><i class="fa-solid fa-user-plus me-2"></i>Register Now</button>
+        </form>
+        <p id="registerMsg" class="text-center mt-3 fw-semibold small" style="color: var(--success);"></p>
+      </div>
     </div>
   </div>
 
+  <div id="toast-container-custom"></div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
+  <script>
+    // Set theme from local storage
+    if (localStorage.getItem("theme") === "light") {
+        document.body.classList.add("light-theme");
+    }
+  </script>
 </body>
 </html>

@@ -1,55 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My Bookings - Vehicle Trouble</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <meta charset="UTF-8">
+  <meta http-equiv="refresh" content="0; url=customer.html" />
+  <title>Redirecting...</title>
+  <script>
+    window.location.href = "customer.html";
+  </script>
 </head>
 <body>
-  <nav>
-    <h2>Vehicle Trouble</h2>
-    <div>
-      <a href="customer.html">New Booking</a>
-      <a href="my-bookings.html">My Bookings</a>
-      <a href="#" onclick="logout()">Logout</a>
-    </div>
-  </nav>
-
-  <div class="form-container" style="max-width: 900px;">
-    <h2>My Bookings</h2>
-    <p id="bookingOwnerText"></p>
-
-    <table id="bookingsTable" border="1" cellpadding="10" cellspacing="0" width="100%">
-      <thead>
-  <tr>
-    <th>ID</th>
-    <th>Name</th>
-    <th>Service</th>
-    <th>Vehicle</th>
-    <th>Location</th>
-    <th>Issue</th>
-    <th>Status</th>
-    <th>Payment</th>
-  </tr>
-</thead>
-      <tbody></tbody>
-    </table>
-  </div>
-
-  <script src="js/auth.js"></script>
-  <script src="js/booking.js"></script>
-  <script>
-    const user = JSON.parse(localStorage.getItem("vehicleTroubleUser"));
-
-    if (!user || user.role !== "customer") {
-      alert("Please login as customer");
-      window.location.href = "login.html";
-    } else {
-      document.getElementById("bookingOwnerText").innerText = `Bookings for ${user.email}`;
-      document.getElementById("searchEmail")?.remove();
-      loadBookingsByEmail(user.email);
-    }
-  </script>
+  <p>Redirecting to dashboard... If not redirected, <a href="customer.html">click here</a>.</p>
 </body>
 </html>

@@ -3,52 +3,402 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mechanic Dashboard - Vehicle Trouble</title>
+  <title>Mechanic Portal - Vehicle Trouble</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Custom Style -->
   <link rel="stylesheet" href="css/style.css" />
+  <style>
+    body {
+      background: var(--bg-primary) !important;
+      color: var(--text-primary);
+    }
+    #wrapper {
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+    }
+    #sidebar-wrapper {
+      width: 280px;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      transition: var(--transition);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+    }
+    #sidebar-wrapper .sidebar-heading {
+      padding: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    #sidebar-wrapper .nav-link {
+      padding: 14px 20px;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      font-weight: 500;
+      transition: var(--transition);
+      text-align: left;
+      border-radius: 8px;
+      margin: 4px 16px;
+      display: flex;
+      align-items: center;
+      text-decoration: none;
+    }
+    #sidebar-wrapper .nav-link:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    #sidebar-wrapper .nav-link.active {
+      color: var(--text-primary) !important;
+      background: rgba(230, 57, 70, 0.12) !important;
+      border-left: 4px solid var(--primary);
+      border-radius: 0 8px 8px 0;
+      margin-left: 0;
+      padding-left: 20px;
+    }
+    #page-content-wrapper {
+      flex-grow: 1;
+      width: 100%;
+      min-width: 0;
+      background: var(--bg-primary);
+      display: flex;
+      flex-direction: column;
+    }
+    .navbar-dashboard {
+      background: rgba(24, 26, 32, 0.6) !important;
+      backdrop-filter: var(--glass-blur);
+      border-bottom: 1px solid var(--border);
+    }
+    
+    /* Leaflet dark theme visual overrides */
+    .leaflet-container {
+        border-radius: 18px !important;
+        border: 1px solid var(--border) !important;
+        box-shadow: var(--shadow-main) !important;
+    }
+    .leaflet-tile-container {
+        filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(90%);
+    }
+    .leaflet-bar {
+        border: 1px solid var(--border) !important;
+        box-shadow: var(--shadow-main) !important;
+    }
+    .leaflet-bar a {
+        background-color: var(--bg-secondary) !important;
+        color: var(--text-primary) !important;
+        border-bottom: 1px solid var(--border) !important;
+    }
+    .leaflet-bar a:hover {
+        background-color: var(--bg-card-hover) !important;
+    }
+    .leaflet-popup-content-wrapper {
+        background: var(--bg-secondary) !important;
+        color: var(--text-primary) !important;
+        border: 1px solid var(--border) !important;
+        border-radius: 12px !important;
+    }
+    .leaflet-popup-tip {
+        background: var(--bg-secondary) !important;
+    }
+    
+    .btn-success {
+      background: linear-gradient(135deg, #22C55E 0%, #16A34A 100%) !important;
+      border: none !important;
+      color: #FFFFFF !important;
+      border-radius: 30px !important;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.2);
+      transition: var(--transition);
+    }
+    .btn-success:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(34, 197, 94, 0.4);
+    }
+    .btn-warning {
+      background: linear-gradient(135deg, #FACC15 0%, #CA8A04 100%) !important;
+      border: none !important;
+      color: #0F1115 !important;
+      border-radius: 30px !important;
+      box-shadow: 0 4px 12px rgba(250, 204, 21, 0.2);
+      transition: var(--transition);
+      font-weight: 600;
+    }
+    .btn-warning:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(250, 204, 21, 0.4);
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%) !important;
+      border: none !important;
+      color: #FFFFFF !important;
+      border-radius: 30px !important;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+      transition: var(--transition);
+    }
+    .btn-danger:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4);
+    }
+    
+    @media (max-width: 992px) {
+      #sidebar-wrapper {
+        position: fixed;
+        height: 100vh;
+        margin-left: -280px;
+      }
+      #wrapper.toggled #sidebar-wrapper {
+        margin-left: 0;
+      }
+    }
+  </style>
 </head>
 <body>
-  <nav>
-    <h2>Vehicle Trouble</h2>
-    <div>
-      <a href="mechanic.html">Mechanic Dashboard</a>
-      <a href="#" onclick="logout()">Logout</a>
+
+  <div id="wrapper">
+    <!-- Sidebar Navigation -->
+    <div id="sidebar-wrapper" class="py-4 justify-content-between">
+      <div>
+        <div class="sidebar-heading mb-4">
+          <h4 class="fw-bold mb-0 text-light">
+            <i class="fa-solid fa-screwdriver-wrench text-indigo me-2"></i>Mechanic Area
+          </h4>
+          <span class="text-muted small" id="mechanicWelcome">Welcome, Mechanic</span>
+        </div>
+        
+        <div class="nav flex-column">
+          <a href="#stats-section" class="nav-link active" id="link-dashboard">
+            <i class="fa-solid fa-chart-line me-3"></i>Dashboard
+          </a>
+          <a href="#active-job-section" class="nav-link" id="link-active-job">
+            <i class="fa-solid fa-route me-3"></i>Active Job
+          </a>
+          <a href="#jobs-section" class="nav-link" id="link-jobs">
+            <i class="fa-solid fa-list me-3"></i>Assigned Jobs
+          </a>
+          <a href="#reviews-section" class="nav-link" id="link-reviews">
+            <i class="fa-solid fa-star me-3"></i>Recent Ratings
+          </a>
+        </div>
+      </div>
+      
+      <div class="px-4 mt-auto">
+        <div class="mb-3">
+          <label class="text-muted small mb-1">Set Duty Status</label>
+          <select id="mechanicStatusSelect" class="form-select form-control-custom">
+            <option value="available">🟢 Available</option>
+            <option value="busy">🟡 Busy</option>
+            <option value="offline">⚫ Offline</option>
+          </select>
+        </div>
+        <button class="btn btn-danger w-100" onclick="logout()">
+          <i class="fa-solid fa-right-from-bracket me-2"></i>Logout
+        </button>
+      </div>
     </div>
-  </nav>
 
-  <div class="form-container" style="max-width: 1100px;">
-    <h2>Assigned Jobs</h2>
-    <p id="mechanicWelcome"></p>
+    <!-- Page Content Wrapper -->
+    <div id="page-content-wrapper">
+      <!-- Header Dashboard Top Navbar -->
+      <nav class="navbar navbar-expand-lg navbar-dark navbar-dashboard px-4 py-3 sticky-top">
+        <div class="container-fluid p-0">
+          <button class="btn btn-outline-light d-lg-none me-3" id="menu-toggle">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <span class="navbar-text text-light fw-semibold fs-5">Mechanic Operations Dashboard</span>
+          <div class="ms-auto d-flex align-items-center">
+            <button class="btn btn-danger btn-sm px-4 d-none d-sm-inline-block" onclick="logout()">
+              <i class="fa-solid fa-right-from-bracket me-2"></i>Logout
+            </button>
+          </div>
+        </div>
+      </nav>
 
-    <table id="mechanicJobsTable" border="1" cellpadding="10" cellspacing="0" width="100%">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Customer</th>
-          <th>Service</th>
-          <th>Vehicle</th>
-          <th>Location</th>
-          <th>Issue</th>
-          <th>Status</th>
-          <th>Update</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+      <!-- Main Contents Area -->
+      <div class="container-fluid p-4">
+        
+        <!-- Section: Statistics overview -->
+        <div id="stats-section" class="row g-4 mb-4">
+          <div class="col-md-4">
+            <div class="glass-panel stat-card-custom">
+              <h5 class="text-muted small">Total Earnings</h5>
+              <h2 class="fw-bold text-success" id="mechEarnings">₹0.00</h2>
+              <i class="fa-solid fa-wallet stat-card-icon text-success"></i>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="glass-panel stat-card-custom">
+              <h5 class="text-muted small">Completed Jobs</h5>
+              <h2 class="fw-bold text-indigo" id="mechCompletedJobs">0</h2>
+              <i class="fa-solid fa-circle-check stat-card-icon text-indigo"></i>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="glass-panel stat-card-custom">
+              <h5 class="text-muted small">Average Rating</h5>
+              <h2 class="fw-bold text-warning" id="mechAvgRating">0.0 ★</h2>
+              <i class="fa-solid fa-star stat-card-icon text-warning"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row for Active Job and Recent Reviews -->
+        <div class="row mb-4">
+          <div class="col-lg-8" id="active-job-section">
+            <!-- Active Job details panel -->
+            <div class="glass-panel p-4 mb-4 d-none" id="activeJobCard">
+              <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap">
+                <div class="mb-2">
+                  <span class="badge bg-warning text-uppercase mb-2" id="jobStatusBadge">Accepted</span>
+                  <h3 class="fw-bold mb-1 text-light">Active Job Details</h3>
+                  <p class="text-muted small mb-0" id="jobLocationText">Selected Location</p>
+                </div>
+                <a href="#" id="callCustomerBtn" class="btn btn-outline-success"><i class="fa-solid fa-phone me-2"></i>Call Customer</a>
+              </div>
+
+              <div class="row g-3 mb-4 p-3 rounded" style="background: rgba(255,255,255,0.02);">
+                <div class="col-md-6 col-sm-12">
+                  <p class="text-muted small mb-1">Customer Name</p>
+                  <h6 class="fw-bold text-light mb-0" id="jobCustomerName">John Doe</h6>
+                </div>
+                <div class="col-md-6 col-sm-12">
+                  <p class="text-muted small mb-1">Service Type</p>
+                  <h6 class="fw-bold text-light mb-0 text-capitalize" id="jobServiceType">Mechanic Assistance</h6>
+                </div>
+                <div class="col-md-6 col-sm-12 mt-3">
+                  <p class="text-muted small mb-1">Vehicle Details</p>
+                  <h6 class="fw-bold text-light mb-0" id="jobVehicleType">Car</h6>
+                </div>
+                <div class="col-md-6 col-sm-12 mt-3">
+                  <p class="text-muted small mb-1">Issue Reported</p>
+                  <p class="small text-light mb-0" id="jobIssueText">Battery not starting</p>
+                </div>
+              </div>
+
+              <!-- Map Navigation routing -->
+              <div class="mb-4">
+                <h6 class="fw-bold text-indigo mb-2"><i class="fa-solid fa-route me-2"></i>Navigation Guide</h6>
+                <div id="map" style="height: 350px;" class="border border-secondary rounded"></div>
+              </div>
+
+              <!-- Workflow buttons -->
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-indigo flex-fill py-3 fw-semibold" id="jobAcceptBtn">Accept Job</button>
+                <button class="btn btn-grad-primary flex-fill py-3 fw-semibold d-none" id="jobWayBtn">On The Way</button>
+                <button class="btn btn-warning flex-fill py-3 fw-semibold d-none" id="jobArriveBtn">Arrived</button>
+                <button class="btn btn-grad-secondary flex-fill py-3 fw-semibold d-none" id="jobStartBtn">Start Service</button>
+                <button class="btn btn-success flex-fill py-3 fw-semibold d-none" id="jobCompleteBtn" data-bs-toggle="modal" data-bs-target="#uploadPhotoModal">Complete Job</button>
+                <button class="btn btn-danger py-3 px-4" id="jobRejectBtn">Reject Job</button>
+              </div>
+            </div>
+            
+            <!-- Assigned Job Assignment List -->
+            <div class="glass-panel p-4 mb-4" id="jobs-section">
+              <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap">
+                <h3 class="fw-bold mb-2 text-light"><i class="fa-solid fa-list text-indigo me-2"></i>Assigned Job List</h3>
+                <button class="btn btn-indigo mb-2" id="refreshJobsBtn">
+                  <i class="fa-solid fa-rotate me-2"></i>Refresh List
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-custom align-middle" id="mechanicJobsTable">
+                  <thead>
+                    <tr>
+                      <th>Job ID</th>
+                      <th>Customer</th>
+                      <th>Service</th>
+                      <th>Vehicle</th>
+                      <th>Location</th>
+                      <th>Issue Details</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <!-- Dynamically Javascript populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section: Recent Reviews & Ratings -->
+          <div class="col-lg-4" id="reviews-section">
+            <div class="glass-panel p-4 mb-4">
+              <h5 class="fw-bold text-indigo mb-3"><i class="fa-solid fa-comments me-2"></i>Recent Ratings</h5>
+              <div id="mechReviewsList" class="list-group list-group-flush">
+                <!-- Reviews populated dynamically -->
+                <p class="text-muted small">No reviews received yet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
   </div>
 
-  <script src="js/config.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/mechanic.js"></script>
-  <script>
-    const user = JSON.parse(localStorage.getItem("vehicleTroubleUser"));
+  <!-- Complete Job Service Proof upload modal -->
+  <div class="modal fade" id="uploadPhotoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content glass-panel p-4" style="background: var(--bg-primary); color: var(--text-primary);">
+        <h4 class="fw-bold text-center mb-3 text-light">Confirm Job Completion</h4>
+        <p class="text-muted small text-center mb-4">Provide a completion proof URL to complete the active service request.</p>
+        <form id="completeJobForm">
+          <div class="mb-4">
+            <label class="form-label text-muted small">Proof Image URL</label>
+            <input type="text" id="serviceImgUrl" class="form-control form-control-custom" placeholder="e.g. https://example.com/proof.jpg">
+          </div>
+          <button type="submit" class="btn btn-success w-100 py-3">
+            <i class="fa-solid fa-flag-checkered me-2"></i>Complete Job Order
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
 
-    if (!user || user.role !== "mechanic") {
-      alert("Please login as mechanic");
-      window.location.href = "login.html";
+  <div id="toast-container-custom"></div>
+
+  <!-- Leaflet Javascript -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/mechanic.js"></script>
+  <script>
+    // Authentication local guard check
+    const mechUser = JSON.parse(localStorage.getItem("vehicleTroubleUser"));
+    if (!mechUser || mechUser.role !== "mechanic") {
+        alert("Please login as mechanic");
+        window.location.href = "login.html";
     } else {
-      document.getElementById("mechanicWelcome").innerText = `Welcome, ${user.name} (${user.email})`;
-      loadMechanicJobsByEmail(user.email);
+        document.getElementById("mechanicWelcome").innerText = `Welcome, ${mechUser.name}`;
+        loadMechanicDashboard(mechUser.email);
     }
+
+    // Sidebar navigation toggler for mobile viewports
+    const menuToggle = document.getElementById("menu-toggle");
+    if (menuToggle) {
+      menuToggle.addEventListener("click", function(e) {
+        e.preventDefault();
+        document.getElementById("wrapper").classList.toggle("toggled");
+      });
+    }
+
+    // Active state highlighting on sidebar links based on scroll/clicks
+    const navLinks = document.querySelectorAll("#sidebar-wrapper .nav-link");
+    navLinks.forEach(link => {
+      link.addEventListener("click", function() {
+        navLinks.forEach(l => l.classList.remove("active"));
+        this.classList.add("active");
+        if (window.innerWidth <= 992) {
+          document.getElementById("wrapper").classList.remove("toggled");
+        }
+      });
+    });
   </script>
 </body>
 </html>

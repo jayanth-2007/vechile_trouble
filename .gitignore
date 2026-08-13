@@ -1,0 +1,19 @@
+# Python Compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.env
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# OS specific files
+.DS_Store
+Thumbs.db
+
+# Flask session and DB logs
+*.log
+*.sqlite
+instance/
