@@ -1,4 +1,4 @@
-// Admin Dashboard Panel Operations
+
 let revenueChartInstance = null;
 let serviceChartInstance = null;
 
