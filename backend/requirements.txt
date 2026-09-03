@@ -4,3 +4,4 @@ mysql-connector-python==26.7.0
 razorpay==2.0.1
 bcrypt==5.0.0
 python-dotenv==1.2.2
+gunicorn
