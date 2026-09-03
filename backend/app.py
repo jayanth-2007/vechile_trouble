@@ -16,16 +16,21 @@ from blueprints.vehicles import vehicles_bp
 from blueprints.reviews import reviews_bp
 from blueprints.notifications import notifications_bp
 from blueprints.subscriptions import subscriptions_bp
+from blueprints.quotes import quotes_bp
 
 app = Flask(__name__)
+# Login establishes a signed server-side session. Deployments should set
+# FLASK_SECRET_KEY so sessions remain valid across restarts.
+app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 
 # Configure CORS
-CORS(app)
+CORS(app, supports_credentials=True)
 
 # Register Blueprints
 app.register_blueprint(auth_bp)
 app.register_blueprint(bookings_bp)
 app.register_blueprint(payments_bp)
+app.register_blueprint(quotes_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(mechanic_bp)
 app.register_blueprint(vehicles_bp)

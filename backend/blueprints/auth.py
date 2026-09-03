@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from database import get_db_connection
 from utils.security import hash_password, check_password, is_valid_email, sanitize_input
 
@@ -13,12 +13,9 @@ def register():
     name = sanitize_input(data.get("name"))
     email = sanitize_input(data.get("email"))
     password = data.get("password")
-    role = sanitize_input(data.get("role", "customer"))
 
     if not name or not email or not password:
         return jsonify({"success": False, "message": "All fields are required"}), 400
-    if role not in {"customer", "mechanic"}:
-        return jsonify({"success": False, "message": "Invalid registration role"}), 400
     if not is_valid_email(email):
         return jsonify({"success": False, "message": "Please enter a valid email address"}), 400
     if len(password) < 8:
@@ -38,17 +35,12 @@ def register():
             INSERT INTO users (name, email, password, role)
             VALUES (%s, %s, %s, %s)
         """
-        cursor.execute(query, (name, email, hashed_pwd, role))
-        
-        # If the user is a mechanic, also register them in the mechanics table as 'available'
-        if role == "mechanic":
-            cursor.execute("""
-                INSERT INTO mechanics (name, email, status, latitude, longitude)
-                VALUES (%s, %s, 'available', 17.385, 78.4867)
-            """, (name, email))
+        # Public registration is customer-only. Intentionally ignore any role
+        # submitted by a modified browser client.
+        cursor.execute(query, (name, email, hashed_pwd, "customer"))
             
         conn.commit()
-        return jsonify({"success": True, "message": "User registered successfully"})
+        return jsonify({"success": True, "message": "Customer account registered successfully", "role": "customer"})
 
     except Exception as e:
         return jsonify({"success": False, "message": f"Registration failed: {str(e)}"}), 500
@@ -79,6 +71,11 @@ def login():
         user = cursor.fetchone()
 
         if user and check_password(password, user["password"]):
+            session["authenticated_user"] = {
+                "id": user["id"],
+                "email": user["email"],
+                "role": user["role"]
+            }
             return jsonify({
                 "success": True,
                 "message": f"{role.capitalize()} login successful",
@@ -97,3 +94,8 @@ def login():
     finally:
         cursor.close()
         conn.close()
+
+@auth_bp.route("/api/logout", methods=["POST"])
+def logout():
+    session.pop("authenticated_user", None)
+    return jsonify({"success": True, "message": "Logged out successfully"})

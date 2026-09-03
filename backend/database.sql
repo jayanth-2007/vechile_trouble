@@ -84,17 +84,58 @@ CREATE TABLE IF NOT EXISTS mechanic_locations (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Quotations table
+CREATE TABLE IF NOT EXISTS quotations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    booking_id INT NOT NULL,
+    mechanic_email VARCHAR(120) NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    labour_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    parts_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    inspection_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    additional_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    total_amount DECIMAL(10,2) NOT NULL,
+    currency VARCHAR(10) DEFAULT 'INR',
+    status VARCHAR(50) DEFAULT 'sent',
+    customer_notes TEXT,
+    mechanic_notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    approved_at TIMESTAMP NULL DEFAULT NULL,
+    rejected_at TIMESTAMP NULL DEFAULT NULL,
+    paid_at TIMESTAMP NULL DEFAULT NULL,
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+);
+
+-- Quotation Items table
+CREATE TABLE IF NOT EXISTS quotation_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    quote_id INT NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    category VARCHAR(50) NOT NULL DEFAULT 'parts',
+    quantity DECIMAL(8,2) NOT NULL DEFAULT 1.00,
+    unit_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (quote_id) REFERENCES quotations(id) ON DELETE CASCADE
+);
+
 -- Payments table
 CREATE TABLE IF NOT EXISTS payments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     booking_id INT NOT NULL,
+    quote_id INT NULL,
+    customer_email VARCHAR(120) NULL,
     razorpay_order_id VARCHAR(100) NOT NULL,
     razorpay_payment_id VARCHAR(100),
     razorpay_signature VARCHAR(255),
     amount DECIMAL(10,2) NOT NULL,
+    currency VARCHAR(10) DEFAULT 'INR',
     status VARCHAR(50) DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+    FOREIGN KEY (quote_id) REFERENCES quotations(id) ON DELETE SET NULL,
+    INDEX idx_razorpay_payment_id (razorpay_payment_id)
 );
 
 -- Subscriptions table
@@ -182,6 +223,6 @@ INSERT INTO users (name, email, password, role) VALUES
 ('venugopal', 'mechanic2@gmail.com', '$2b$12$KkQcO1.a746kK1.nQc2nKe28vQ2jU2l86z.D223N2P2Y28.4W2192', 'mechanic');
 
 INSERT INTO mechanics (name, email, phone, latitude, longitude, status) VALUES
-('raviteja', 'mechanic@gmail.com', '9876543210', 17.4461, 78.3816, 'available'),
-('manojkumar', 'mechanic1@gmail.com', '9876543211', 17.4320, 78.4011, 'available'),
-('venugopal', 'mechanic2@gmail.com', '9876543212', 17.4180, 78.3900, 'available');
+('raviteja', 'mechanic@gmail.com', '9876543210', 17.52103, 78.63103, 'available'),
+('manojkumar', 'mechanic1@gmail.com', '9876543211', 17.49500, 78.39500, 'available'),
+('venugopal', 'mechanic2@gmail.com', '9876543212', 17.49675, 78.36273, 'available');

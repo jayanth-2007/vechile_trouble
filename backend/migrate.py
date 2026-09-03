@@ -195,6 +195,78 @@ def migrate():
             cursor.execute("UPDATE users SET password = %s WHERE id = %s", (hashed, user["id"]))
             updated_count += 1
             
+        # 12. Create Quotations table
+        print("Checking/creating 'quotations' table...")
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS quotations (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                booking_id INT NOT NULL,
+                mechanic_email VARCHAR(120) NOT NULL,
+                subtotal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                labour_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                parts_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                inspection_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                additional_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                total_amount DECIMAL(10,2) NOT NULL,
+                currency VARCHAR(10) DEFAULT 'INR',
+                status VARCHAR(50) DEFAULT 'sent',
+                customer_notes TEXT,
+                mechanic_notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                approved_at TIMESTAMP NULL DEFAULT NULL,
+                rejected_at TIMESTAMP NULL DEFAULT NULL,
+                paid_at TIMESTAMP NULL DEFAULT NULL,
+                FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+            )
+        """)
+
+        # 13. Create Quotation Items table
+        print("Checking/creating 'quotation_items' table...")
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS quotation_items (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                quote_id INT NOT NULL,
+                description VARCHAR(255) NOT NULL,
+                category VARCHAR(50) NOT NULL DEFAULT 'parts',
+                quantity DECIMAL(8,2) NOT NULL DEFAULT 1.00,
+                unit_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (quote_id) REFERENCES quotations(id) ON DELETE CASCADE
+            )
+        """)
+
+        # 14. Check/update 'payments' table columns
+        print("Checking columns for 'payments' table...")
+        cursor.execute("SHOW COLUMNS FROM payments")
+        pay_cols = [col["Field"] for col in cursor.fetchall()]
+
+        if "quote_id" not in pay_cols:
+            print("Adding 'quote_id' column to payments table...")
+            cursor.execute("ALTER TABLE payments ADD COLUMN quote_id INT NULL AFTER booking_id")
+            try:
+                cursor.execute("ALTER TABLE payments ADD CONSTRAINT fk_payments_quote FOREIGN KEY (quote_id) REFERENCES quotations(id) ON DELETE SET NULL")
+            except Exception as e:
+                print(f"Note: payments quote foreign key note: {e}")
+
+        if "customer_email" not in pay_cols:
+            print("Adding 'customer_email' column to payments table...")
+            cursor.execute("ALTER TABLE payments ADD COLUMN customer_email VARCHAR(120) NULL AFTER quote_id")
+
+        if "currency" not in pay_cols:
+            print("Adding 'currency' column to payments table...")
+            cursor.execute("ALTER TABLE payments ADD COLUMN currency VARCHAR(10) DEFAULT 'INR' AFTER amount")
+
+        # 15. Check/add index on razorpay_payment_id
+        try:
+            cursor.execute("SHOW INDEX FROM payments WHERE Key_name = 'idx_razorpay_payment_id'")
+            if not cursor.fetchall():
+                print("Adding index on razorpay_payment_id...")
+                cursor.execute("CREATE INDEX idx_razorpay_payment_id ON payments (razorpay_payment_id)")
+        except Exception as e:
+            print(f"Note: index on payments note: {e}")
+
         db.commit()
         print(f"Successfully migrated {updated_count} user passwords to bcrypt!")
         print("Database migration completed successfully!")

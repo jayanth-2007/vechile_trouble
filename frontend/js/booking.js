@@ -135,8 +135,20 @@ document.addEventListener("DOMContentLoaded", function () {
             const latitude = document.getElementById("latitude").value;
             const longitude = document.getElementById("longitude").value;
             const issueText = document.getElementById("issueText").value.trim();
-            const fuelType = fuelTypeEl.value;
-            const litres = litresEl.value;
+            const fuelType = fuelTypeEl ? fuelTypeEl.value : "";
+            const litresValue = litresEl?.value?.trim() || "";
+            let litres = null;
+
+            // Litres only applies to refuelling. Never send an empty string (or NaN)
+            // to the DECIMAL column for any other service.
+            if (serviceType === "refuel") {
+                const parsedLitres = Number(litresValue);
+                if (!litresValue || !Number.isFinite(parsedLitres) || parsedLitres <= 0) {
+                    showToast("Please enter a valid amount of litres greater than 0", "warning");
+                    return;
+                }
+                litres = parsedLitres;
+            }
             const subType = subscriptionTypeEl.value;
 
             if (!vehicleType || !location || !latitude || !longitude) {
@@ -204,6 +216,10 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
                 } else {
                     showToast(data.message || "Failed to submit booking", "danger");
+                    if (response.status === 403) {
+                        const subsTab = document.getElementById("subs-tab");
+                        if (subsTab) subsTab.click();
+                    }
                 }
             } catch (err) {
                 console.error(err);
@@ -456,9 +472,13 @@ async function buySub(plan, period, price) {
         });
         const data = await res.json();
         if (data.success) {
-            showToast(`Subscribed to ${plan} Plan successfully!`, "success");
-            loadActiveSubscription();
-            loadNotificationsFeed();
+            if (data.payment_status === "pending") {
+                startRazorpayCheckout(data.booking_id);
+            } else {
+                showToast(`Subscribed to ${plan} Plan successfully!`, "success");
+                loadActiveSubscription();
+                loadNotificationsFeed();
+            }
         } else {
             showToast(data.message || "Failed to purchase plan", "danger");
         }
@@ -551,10 +571,14 @@ async function loadMyBookingsHistory() {
                 }
 
                 if (!["completed", "cancelled"].includes(booking.status)) {
-                    actionBtn += `<button class="btn btn-sm btn-indigo" onclick="startActiveJobTracking(${booking.id})"><i class="fa-solid fa-route"></i> Track</button>`;
+                    actionBtn += `<button class="btn btn-sm btn-indigo me-1" onclick="startActiveJobTracking(${booking.id})"><i class="fa-solid fa-route"></i> Track</button>`;
                 }
 
-                const price = booking.amount ? `₹${(booking.amount/100).toFixed(2)}` : "Free";
+                if (booking.service_type === "mechanic") {
+                    actionBtn += `<button class="btn btn-sm btn-outline-warning" onclick="checkAndOpenQuoteModal(${booking.id})"><i class="fa-solid fa-file-invoice-dollar"></i> Quote</button>`;
+                }
+
+                const price = booking.amount ? `₹${(booking.amount/100).toFixed(2)}` : "Pending Quote";
                 const row = `
                     <tr>
                         <td>#${booking.id}</td>
@@ -570,7 +594,7 @@ async function loadMyBookingsHistory() {
                         <td class="fw-bold text-success">${price}</td>
                         <td>${booking.assigned_mechanic_email || "Pending"}</td>
                         <td>
-                            <div class="d-flex">
+                            <div class="d-flex flex-wrap">
                                 ${actionBtn}
                             </div>
                         </td>
@@ -588,8 +612,294 @@ async function loadMyBookingsHistory() {
         if (actEl) actEl.innerText = activeCount;
         if (compEl) compEl.innerText = completedCount;
 
+        // Check for active service quotations
+        if (data.bookings) {
+            checkForPendingQuotes(data.bookings);
+        }
+
     } catch (err) {
         console.error(err);
+    }
+}
+
+let activeCustomerQuote = null;
+
+async function checkForPendingQuotes(bookings) {
+    const banner = document.getElementById("customerQuoteBanner");
+    if (!banner) return;
+
+    if (!bookings || bookings.length === 0) {
+        banner.classList.add("d-none");
+        return;
+    }
+
+    const activeBookings = bookings.filter(b => !["completed", "cancelled"].includes(b.status));
+    let foundQuote = null;
+
+    for (const b of activeBookings) {
+        try {
+            const res = await fetch(`${API_BASE}/api/customer/quotes/${b.id}`, { credentials: "include" });
+            const qData = await res.json();
+            if (qData.success && qData.active_quote) {
+                const q = qData.active_quote;
+                if (["sent", "approved", "payment_pending"].includes(q.status)) {
+                    foundQuote = { quote: q, booking: b, fullData: qData };
+                    break;
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    if (foundQuote) {
+        activeCustomerQuote = foundQuote;
+        const q = foundQuote.quote;
+        const b = foundQuote.booking;
+
+        banner.classList.remove("d-none");
+        document.getElementById("quoteBannerTitle").innerText = `Service Estimate for Booking #${b.id}`;
+        document.getElementById("quoteBannerSubtitle").innerText = `Mechanic (${b.assigned_mechanic_email || "Assigned"}) submitted an estimate for ${b.service_type.replace('_', ' ')} (${b.vehicle_type}).`;
+        document.getElementById("quoteBannerTotal").innerText = `₹${q.total_amount.toFixed(2)}`;
+
+        // Item preview
+        let previewHtml = '<div class="row g-2">';
+        if (q.items && q.items.length > 0) {
+            q.items.forEach(it => {
+                previewHtml += `
+                    <div class="col-md-4 col-sm-6">
+                        <div class="p-2 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid var(--border);">
+                            <div class="d-flex justify-content-between">
+                                <strong class="text-light small text-truncate">${it.description}</strong>
+                                <span class="text-success small fw-bold">₹${it.total.toFixed(2)}</span>
+                            </div>
+                            <small class="text-muted">${it.category} × ${it.quantity}</small>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+        previewHtml += '</div>';
+        document.getElementById("quoteBannerItemsPreview").innerHTML = previewHtml;
+
+        document.getElementById("viewQuoteDetailsBtn").onclick = () => {
+            openCustomerQuoteModal(b.id, q, b);
+        };
+        document.getElementById("rejectQuoteBtn").onclick = () => {
+            rejectCustomerQuote(q.id, b.id);
+        };
+        const approveBtn = document.getElementById("approveAndPayQuoteBtn");
+        approveBtn.innerHTML = `<i class="fa-solid fa-credit-card me-2"></i> Approve & Pay ₹${q.total_amount.toFixed(2)}`;
+        approveBtn.onclick = () => {
+            approveAndPayCustomerQuote(q.id, b.id);
+        };
+    } else {
+        activeCustomerQuote = null;
+        banner.classList.add("d-none");
+    }
+}
+
+async function checkAndOpenQuoteModal(bookingId) {
+    openCustomerQuoteModal(bookingId);
+}
+
+async function openCustomerQuoteModal(bookingId, quote = null, booking = null) {
+    if (!quote) {
+        try {
+            const res = await fetch(`${API_BASE}/api/customer/quotes/${bookingId}`, { credentials: "include" });
+            const data = await res.json();
+            if (data.success && data.active_quote) {
+                quote = data.active_quote;
+                booking = data.booking;
+            } else {
+                showToast("No quotation available for this booking yet", "info");
+                return;
+            }
+        } catch (e) {
+            showToast("Failed to fetch quotation details", "danger");
+            return;
+        }
+    }
+
+    document.getElementById("quoteModalBookingId").innerText = `#${bookingId}`;
+    document.getElementById("quoteModalMechanic").innerText = (booking && booking.assigned_mechanic_email) || quote.mechanic_email || "Assigned Mechanic";
+    document.getElementById("quoteModalService").innerText = booking ? `${booking.service_type.replace('_', ' ')} (${booking.vehicle_type})` : "Service";
+    
+    const statusBadge = document.getElementById("quoteModalStatus");
+    statusBadge.innerText = quote.status.replace('_', ' ').toUpperCase();
+    if (quote.status === "paid") statusBadge.className = "badge bg-success text-uppercase";
+    else if (quote.status === "approved") statusBadge.className = "badge bg-info text-uppercase";
+    else if (quote.status === "rejected") statusBadge.className = "badge bg-danger text-uppercase";
+    else statusBadge.className = "badge bg-warning text-uppercase";
+
+    // Populate line items
+    const tbody = document.getElementById("quoteModalTableBody");
+    tbody.innerHTML = "";
+    if (quote.items && quote.items.length > 0) {
+        quote.items.forEach(it => {
+            tbody.innerHTML += `
+                <tr>
+                    <td class="fw-semibold text-light">${it.description}</td>
+                    <td><span class="badge bg-secondary">${it.category}</span></td>
+                    <td class="text-center">${it.quantity}</td>
+                    <td class="text-end">₹${it.unit_price.toFixed(2)}</td>
+                    <td class="text-end fw-bold text-success">₹${it.total.toFixed(2)}</td>
+                </tr>
+            `;
+        });
+    } else {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No items in quotation.</td></tr>';
+    }
+
+    document.getElementById("quoteModalParts").innerText = `₹${(quote.parts_amount || 0).toFixed(2)}`;
+    document.getElementById("quoteModalLabour").innerText = `₹${(quote.labour_amount || 0).toFixed(2)}`;
+    document.getElementById("quoteModalInspection").innerText = `₹${(quote.inspection_amount || 0).toFixed(2)}`;
+    document.getElementById("quoteModalTotal").innerText = `₹${quote.total_amount.toFixed(2)}`;
+
+    const notesWrapper = document.getElementById("quoteModalNotesWrapper");
+    if (quote.mechanic_notes) {
+        notesWrapper.classList.remove("d-none");
+        document.getElementById("quoteModalNotes").innerText = quote.mechanic_notes;
+    } else {
+        notesWrapper.classList.add("d-none");
+    }
+
+    // Modal action buttons
+    const rejectBtn = document.getElementById("modalRejectQuoteBtn");
+    const approveBtn = document.getElementById("modalApproveQuoteBtn");
+
+    if (quote.status === "paid") {
+        rejectBtn.classList.add("d-none");
+        approveBtn.classList.add("d-none");
+    } else if (quote.status === "rejected") {
+        rejectBtn.classList.add("d-none");
+        approveBtn.classList.remove("d-none");
+        approveBtn.innerHTML = `<i class="fa-solid fa-credit-card me-2"></i>Approve & Pay ₹${quote.total_amount.toFixed(2)}`;
+        approveBtn.onclick = () => {
+            const modalEl = document.getElementById("customerQuoteModal");
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+            approveAndPayCustomerQuote(quote.id, bookingId);
+        };
+    } else {
+        rejectBtn.classList.remove("d-none");
+        approveBtn.classList.remove("d-none");
+        rejectBtn.onclick = () => {
+            const modalEl = document.getElementById("customerQuoteModal");
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+            rejectCustomerQuote(quote.id, bookingId);
+        };
+        approveBtn.innerHTML = `<i class="fa-solid fa-credit-card me-2"></i>Approve & Pay ₹${quote.total_amount.toFixed(2)}`;
+        approveBtn.onclick = () => {
+            const modalEl = document.getElementById("customerQuoteModal");
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+            approveAndPayCustomerQuote(quote.id, bookingId);
+        };
+    }
+
+    const modalEl = document.getElementById("customerQuoteModal");
+    if (modalEl) {
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+    }
+}
+
+async function rejectCustomerQuote(quoteId, bookingId) {
+    if (!confirm("Are you sure you want to reject this service estimate? Your mechanic will be informed.")) return;
+
+    try {
+        const res = await fetch(`${API_BASE}/api/customer/quotes/${quoteId}/reject`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" }
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast("Quotation rejected. Mechanic has been informed.", "info");
+            document.getElementById("customerQuoteBanner").classList.add("d-none");
+            loadMyBookingsHistory();
+        } else {
+            showToast(data.message || "Failed to reject quotation", "danger");
+        }
+    } catch (e) {
+        showToast("Connection error while rejecting quote", "danger");
+    }
+}
+
+async function approveAndPayCustomerQuote(quoteId, bookingId) {
+    try {
+        // Create server-side order with quote_id
+        const orderRes = await fetch(`${API_BASE}/api/payments/create-order`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                booking_id: bookingId,
+                quote_id: quoteId
+            })
+        });
+        const orderData = await orderRes.json();
+
+        if (!orderData.success) {
+            showToast(orderData.message || "Could not initialize payment for quote", "danger");
+            return;
+        }
+
+        // Launch Razorpay Checkout with server-validated amount
+        const options = {
+            key: orderData.key_id,
+            amount: orderData.amount,
+            currency: orderData.currency,
+            name: "Vehicle Trouble Ltd",
+            description: `Quote Payment for Booking #${bookingId}`,
+            order_id: orderData.order_id,
+            handler: async function (response) {
+                try {
+                    const verifyRes = await fetch(`${API_BASE}/api/payments/verify`, {
+                        method: "POST",
+                        credentials: "include",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            booking_id: bookingId,
+                            razorpay_order_id: response.razorpay_order_id,
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_signature: response.razorpay_signature
+                        })
+                    });
+                    const verifyData = await verifyRes.json();
+
+                    if (verifyData.success) {
+                        showToast("Payment verified successfully! Your mechanic has been notified to proceed with service.", "success");
+                        const banner = document.getElementById("customerQuoteBanner");
+                        if (banner) banner.classList.add("d-none");
+                        const paySec = document.getElementById("paymentSection");
+                        if (paySec) paySec.classList.add("d-none");
+
+                        loadMyBookingsHistory();
+                        loadNotificationsFeed();
+                    } else {
+                        showToast(verifyData.message || "Payment signature verification failed", "danger");
+                    }
+                } catch (err) {
+                    console.error("Signature verification error:", err);
+                    showToast("Failed to verify transaction signature", "danger");
+                }
+            },
+            prefill: {
+                name: (orderData.booking && orderData.booking.customer_name) || "",
+                email: (orderData.booking && orderData.booking.customer_email) || ""
+            },
+            theme: { color: "#6366f1" }
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.open();
+
+    } catch (err) {
+        console.error("Payment initiation error:", err);
+        showToast("Unable to start payment checkout", "danger");
     }
 }
 

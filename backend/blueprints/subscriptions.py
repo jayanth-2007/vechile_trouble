@@ -81,40 +81,51 @@ def purchase_subscription():
     if not email or not plan_name or not billing_period or not price:
         return jsonify({"success": False, "message": "Missing subscription fields"}), 400
 
-    # Calculate dates
     starts_at = date.today()
-    if billing_period == "monthly":
-        ends_at = starts_at + timedelta(days=30)
-        remaining_washes = 8 if plan_name.lower() == "premium" else 4
-    elif billing_period == "quarterly":
-        ends_at = starts_at + timedelta(days=90)
-        remaining_washes = 24
-    elif billing_period == "yearly":
+    if plan_name.lower() == "gold" or billing_period == "yearly":
         ends_at = starts_at + timedelta(days=365)
-        remaining_washes = 999 # Unlimited / High number
+        remaining_washes = 999
+        billing_period = "yearly"
+    elif plan_name.lower() == "premium" or billing_period == "monthly":
+        ends_at = starts_at + timedelta(days=30)
+        remaining_washes = 8
+        billing_period = "monthly"
     else:
         ends_at = starts_at + timedelta(days=30)
         remaining_washes = 4
+        billing_period = "monthly"
+
+    amount = int(float(price) * 100)
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
     try:
-        # Mark other subscriptions as expired/inactive if purchasing a new one
-        cursor.execute("""
-            UPDATE subscriptions 
-            SET status = 'expired' 
-            WHERE customer_email = %s AND status = 'active'
-        """, (email,))
+        # Get customer name from users table
+        cursor.execute("SELECT name FROM users WHERE email = %s AND role = 'customer'", (email,))
+        user_row = cursor.fetchone()
+        user_name = user_row["name"] if user_row else "Subscription Customer"
 
-        # Insert new active subscription
+        # Insert booking representing the subscription purchase
         cursor.execute("""
-            INSERT INTO subscriptions 
-            (customer_email, plan_name, billing_period, price, status, starts_at, ends_at, remaining_washes)
-            VALUES (%s, %s, %s, %s, 'active', %s, %s, %s)
-        """, (email, plan_name, billing_period, float(price), starts_at, ends_at, remaining_washes))
+            INSERT INTO bookings
+            (
+                customer_email, customer_name, service_type, vehicle_type, location,
+                latitude, longitude, status, payment_status, amount, is_subscription,
+                subscription_type, subscription_start, subscription_end, remaining_washes
+            )
+            VALUES (%s, %s, 'car_wash', 'Car', 'Subscription Plan', 0.0, 0.0, 'pending', 'pending', %s, 1, %s, %s, %s, %s)
+        """, (email, user_name, amount, plan_name.lower(), starts_at, ends_at, remaining_washes))
         
+        booking_id = cursor.lastrowid
         conn.commit()
-        return jsonify({"success": True, "message": f"{plan_name} plan subscribed successfully!"})
+
+        return jsonify({
+            "success": True,
+            "message": "Subscription order created, payment required",
+            "booking_id": booking_id,
+            "payment_status": "pending",
+            "amount": amount
+        })
     except Exception as e:
         conn.rollback()
         return jsonify({"success": False, "message": str(e)}), 500

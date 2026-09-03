@@ -2,6 +2,16 @@
 let revenueChartInstance = null;
 let serviceChartInstance = null;
 
+function formatIndianCurrency(value) {
+    const amount = Number(value);
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }).format(Number.isFinite(amount) ? amount : 0);
+}
+
 document.addEventListener("DOMContentLoaded", function () {
     const adminUser = JSON.parse(localStorage.getItem("vehicleTroubleUser"));
     if (!adminUser || adminUser.role !== "admin") return;
@@ -12,6 +22,7 @@ document.addEventListener("DOMContentLoaded", function () {
     loadMechanicsList();
     loadCustomersList();
     loadPackagesRateCards();
+    loadPaymentsLedger();
 
     // Stats refresh
     document.querySelectorAll(".refresh-stats-btn").forEach(btn => {
@@ -21,6 +32,10 @@ document.addEventListener("DOMContentLoaded", function () {
     // Bookings refresh
     const refreshBookings = document.getElementById("refreshBookingsBtn");
     if (refreshBookings) refreshBookings.onclick = loadAllBookingsList;
+
+    // Payments ledger refresh
+    const refreshPayments = document.getElementById("refreshPaymentsBtn");
+    if (refreshPayments) refreshPayments.onclick = loadPaymentsLedger;
 
     // Add/Edit Mechanic Form Submit
     const addMechForm = document.getElementById("addMechanicForm");
@@ -47,6 +62,7 @@ document.addEventListener("DOMContentLoaded", function () {
             try {
                 const res = await fetch(url, {
                     method: method,
+                    credentials: "include",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload)
                 });
@@ -119,7 +135,7 @@ async function loadAdminDashboardStats() {
             const stats = data.stats;
             
             // Set Stat Cards
-            document.getElementById("statTodayRev").innerText = `₹${stats.today_revenue.toFixed(2)}`;
+            document.getElementById("statTotalIncome").innerText = formatIndianCurrency(stats.total_income ?? stats.total_revenue);
             document.getElementById("statTodayBookings").innerText = stats.today_bookings;
             document.getElementById("statPendingJobs").innerText = stats.pending_jobs;
             document.getElementById("statMechanicsOnline").innerText = stats.mechanics_online;
@@ -137,9 +153,9 @@ async function loadAdminDashboardStats() {
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <div>
                                 <h6 class="mb-0 fw-bold">${pay.customer_name}</h6>
-                                <small class="text-muted text-uppercase">Receipt: ${pay.razorpay_order_id.substring(0, 10)}...</small>
+                                <small class="text-muted text-uppercase">Receipt: ${(pay.razorpay_order_id || "N/A").substring(0, 10)}...</small>
                             </div>
-                            <span class="badge bg-success">₹${pay.amount.toFixed(2)}</span>
+                            <span class="badge bg-success">${formatIndianCurrency(pay.amount)}</span>
                         </div>
                     `;
                 });
@@ -179,6 +195,8 @@ function renderRevenueChart(monthlyData) {
     const labels = monthlyData.map(d => d.month);
     const revenues = monthlyData.map(d => d.revenue);
 
+    const chartTextColor = getComputedStyle(document.body).getPropertyValue("--text-secondary").trim();
+    const chartGridColor = getComputedStyle(document.body).getPropertyValue("--border").trim();
     revenueChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
@@ -196,8 +214,8 @@ function renderRevenueChart(monthlyData) {
             responsive: true,
             plugins: { legend: { display: false } },
             scales: {
-                y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
-                x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                y: { grid: { color: chartGridColor }, ticks: { color: chartTextColor } },
+                x: { grid: { display: false }, ticks: { color: chartTextColor } }
             }
         }
     });
@@ -211,6 +229,7 @@ function renderServiceChart(serviceData) {
     const labels = serviceData.map(d => d.service_type.replace('_', ' ').toUpperCase());
     const counts = serviceData.map(d => d.count);
 
+    const chartTextColor = getComputedStyle(document.body).getPropertyValue("--text-secondary").trim();
     serviceChartInstance = new Chart(ctx, {
         type: 'doughnut',
         data: {
@@ -224,7 +243,7 @@ function renderServiceChart(serviceData) {
         options: {
             responsive: true,
             plugins: {
-                legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } }
+                legend: { position: 'bottom', labels: { color: chartTextColor, boxWidth: 12 } }
             }
         }
     });
@@ -464,3 +483,48 @@ function openPricingEditModal(id, price, desc) {
     const modal = new bootstrap.Modal(document.getElementById("editPackageModal"));
     modal.show();
 }
+
+// Load Payments Ledger
+async function loadPaymentsLedger() {
+    const tbody = document.getElementById("adminPaymentsList");
+    if (!tbody) return;
+
+    try {
+        const res = await fetch(`${API_BASE}/api/admin/payments`, { credentials: "include" });
+        const data = await res.json();
+
+        tbody.innerHTML = "";
+        if (data.success && data.payments && data.payments.length > 0) {
+            data.payments.forEach(pay => {
+                const dateStr = pay.created_at ? new Date(pay.created_at).toLocaleString('en-IN') : "N/A";
+                const quoteRef = pay.quote_id ? `<span class="badge bg-indigo">#${pay.quote_id}</span>` : '<span class="text-muted small">Standard</span>';
+                const statusBadge = pay.status === "paid" 
+                    ? '<span class="badge bg-success">PAID</span>' 
+                    : (pay.status === "pending" ? '<span class="badge bg-warning">PENDING</span>' : '<span class="badge bg-danger">FAILED</span>');
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>#${pay.id}</td>
+                        <td><strong>#${pay.booking_id}</strong></td>
+                        <td>${quoteRef}</td>
+                        <td>
+                            <strong class="text-light d-block">${pay.customer_name || "Customer"}</strong>
+                            <small class="text-muted">${pay.customer_email || pay.booking_customer_email || "N/A"}</small>
+                        </td>
+                        <td><span class="badge bg-secondary text-capitalize">${(pay.service_type || "").replace('_', ' ')}</span></td>
+                        <td class="fw-bold text-success">${formatIndianCurrency(pay.amount)}</td>
+                        <td><small class="font-monospace text-muted">${pay.razorpay_payment_id || pay.razorpay_order_id || "N/A"}</small></td>
+                        <td>${statusBadge}</td>
+                        <td class="small text-muted">${dateStr}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No payment transactions recorded yet.</td></tr>';
+        }
+    } catch (err) {
+        console.error("Failed to load payments ledger:", err);
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger py-4">Error loading payments data.</td></tr>';
+    }
+}
+

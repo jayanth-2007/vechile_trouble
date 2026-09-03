@@ -1,5 +1,6 @@
 // Mechanic Portal Actions
 let activeBookingId = null;
+let currentActiveQuote = null;
 let navigationMap = null;
 let navigationCustomerMarker = null;
 let navigationMechanicMarker = null;
@@ -7,6 +8,9 @@ let mechanicCoords = [17.4461, 78.3816]; // Default raviteja starting position
 let geoInterval = null;
 
 async function loadMechanicDashboard(email) {
+    // Setup Quotation Modal handlers
+    setupQuoteModalHandlers();
+
     // Duty Status Selector Listener
     const statusSelect = document.getElementById("mechanicStatusSelect");
     
@@ -49,13 +53,19 @@ async function loadMechanicDashboard(email) {
     // Complete Job form submit
     const completeForm = document.getElementById("completeJobForm");
     if (completeForm) {
-        completeForm.addEventListener("submit", async function (e) {
+        completeForm.onsubmit = async function (e) {
             e.preventDefault();
             const imgUrl = document.getElementById("serviceImgUrl").value;
+            const bookingId = Number(completeForm.dataset.bookingId || activeBookingId);
+            if (!Number.isInteger(bookingId) || bookingId <= 0) {
+                showToast("Select an active job before completing it", "warning");
+                return;
+            }
             
             try {
-                const res = await fetch(`${API_BASE}/api/mechanic/bookings/${activeBookingId}`, {
+                const res = await fetch(`${API_BASE}/api/mechanic/bookings/${bookingId}`, {
                     method: "PUT",
+                    credentials: "include",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         status: "completed",
@@ -84,7 +94,7 @@ async function loadMechanicDashboard(email) {
                 console.error(err);
                 showToast("Connection to server failed", "danger");
             }
-        });
+        };
     }
 }
 
@@ -135,7 +145,7 @@ async function loadMechanicJobs(email) {
     if (!tbody) return;
 
     try {
-        const res = await fetch(`${API_BASE}/api/mechanic/bookings/${encodeURIComponent(email)}`);
+        const res = await fetch(`${API_BASE}/api/mechanic/bookings/${encodeURIComponent(email)}`, { credentials: "include" });
         const data = await res.json();
 
         tbody.innerHTML = "";
@@ -186,7 +196,7 @@ async function loadMechanicJobs(email) {
 async function selectActiveJob(bookingId) {
     const user = JSON.parse(localStorage.getItem("vehicleTroubleUser"));
     try {
-        const res = await fetch(`${API_BASE}/api/mechanic/bookings/${encodeURIComponent(user.email)}`);
+        const res = await fetch(`${API_BASE}/api/mechanic/bookings/${encodeURIComponent(user.email)}`, { credentials: "include" });
         const data = await res.json();
         if (data.success && data.bookings) {
             const job = data.bookings.find(b => b.id === bookingId);
@@ -217,29 +227,70 @@ function renderActiveJobCard(job) {
     // Call link
     document.getElementById("callCustomerBtn").href = `tel:9876543210`; // simulated fallback phone
 
+    // Load active quotation state for this job
+    loadBookingQuotes(job.id);
+
     // Buttons visibility setup based on active status workflow
     const acceptBtn = document.getElementById("jobAcceptBtn");
     const wayBtn = document.getElementById("jobWayBtn");
     const arriveBtn = document.getElementById("jobArriveBtn");
+    const inspectBtn = document.getElementById("jobInspectBtn");
+    const createQuoteBtn = document.getElementById("jobCreateQuoteBtn");
     const startBtn = document.getElementById("jobStartBtn");
     const completeBtn = document.getElementById("jobCompleteBtn");
     const rejectBtn = document.getElementById("jobRejectBtn");
 
     // Hide all first
-    [acceptBtn, wayBtn, arriveBtn, startBtn, completeBtn, rejectBtn].forEach(b => b.classList.add("d-none"));
+    [acceptBtn, wayBtn, arriveBtn, inspectBtn, createQuoteBtn, startBtn, completeBtn, rejectBtn].forEach(b => {
+        if (b) b.classList.add("d-none");
+    });
 
     if (job.status === "assigned") {
         acceptBtn.classList.remove("d-none");
         rejectBtn.classList.remove("d-none");
     } else if (job.status === "accepted") {
         wayBtn.classList.remove("d-none");
+        if (inspectBtn) inspectBtn.classList.remove("d-none");
     } else if (job.status === "on_the_way") {
         arriveBtn.classList.remove("d-none");
     } else if (job.status === "arrived") {
+        if (inspectBtn) inspectBtn.classList.remove("d-none");
         startBtn.classList.remove("d-none");
+    } else if (job.status === "inspecting") {
+        if (createQuoteBtn) createQuoteBtn.classList.remove("d-none");
+        startBtn.classList.remove("d-none");
+        completeBtn.classList.remove("d-none");
     } else if (job.status === "started") {
+        if (createQuoteBtn) createQuoteBtn.classList.remove("d-none");
         completeBtn.classList.remove("d-none");
     }
+
+    // Complete button validation
+    completeBtn.dataset.bookingId = String(job.id);
+    completeBtn.onclick = () => {
+        // Enforce quotation payment rule for repair/breakdown
+        if (job.service_type === "mechanic") {
+            if (!currentActiveQuote) {
+                showToast("Cannot complete job: A quotation must be created, approved, and paid first.", "warning");
+                return;
+            }
+            if (currentActiveQuote.status !== "paid" || job.payment_status !== "paid") {
+                showToast(`Cannot complete job: Quotation of ₹${currentActiveQuote.total_amount.toFixed(2)} must be approved and paid by customer first.`, "warning");
+                return;
+            }
+        } else if (currentActiveQuote && currentActiveQuote.status !== "paid") {
+            showToast(`Cannot complete job: Quotation of ₹${currentActiveQuote.total_amount.toFixed(2)} is unpaid.`, "warning");
+            return;
+        }
+
+        const modalEl = document.getElementById("uploadPhotoModal");
+        if (!window.bootstrap || !modalEl) {
+            showToast("Completion confirmation is unavailable. Please refresh the page.", "danger");
+            return;
+        }
+        document.getElementById("completeJobForm").dataset.bookingId = String(job.id);
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    };
 
     // Map Integration
     const custLat = parseFloat(job.latitude);
@@ -281,8 +332,265 @@ function renderActiveJobCard(job) {
     acceptBtn.onclick = () => updateJobStatus(job.id, "accepted", "Mechanic accepted job");
     wayBtn.onclick = () => updateJobStatus(job.id, "on_the_way", "Mechanic is on the way to your location");
     arriveBtn.onclick = () => updateJobStatus(job.id, "arrived", "Mechanic has arrived at location");
+    if (inspectBtn) inspectBtn.onclick = () => updateJobStatus(job.id, "inspecting", "Mechanic started vehicle inspection");
+    if (createQuoteBtn) createQuoteBtn.onclick = () => openCreateQuoteModal(job.id);
     startBtn.onclick = () => updateJobStatus(job.id, "started", "Service started");
     rejectBtn.onclick = () => rejectJobAssignment(job.id);
+}
+
+// Quotation Modal & Creation Logic
+function setupQuoteModalHandlers() {
+    const addBtn = document.getElementById("addQuoteItemBtn");
+    if (addBtn) {
+        addBtn.onclick = () => addQuoteItemRow("", "parts", 1, 0);
+    }
+
+    const quoteForm = document.getElementById("quoteForm");
+    if (quoteForm && !quoteForm.dataset.initialized) {
+        quoteForm.dataset.initialized = "true";
+        quoteForm.onsubmit = async function (e) {
+            e.preventDefault();
+            const bookingId = activeBookingId;
+            if (!bookingId) {
+                showToast("No active job selected", "warning");
+                return;
+            }
+
+            const rows = document.querySelectorAll("#quoteItemsBody tr");
+            if (rows.length === 0) {
+                showToast("Please add at least one line item", "warning");
+                return;
+            }
+
+            const items = [];
+            let hasError = false;
+
+            rows.forEach((row, idx) => {
+                const desc = row.querySelector(".item-desc")?.value.trim();
+                const cat = row.querySelector(".item-cat")?.value;
+                const qty = parseFloat(row.querySelector(".item-qty")?.value);
+                const price = parseFloat(row.querySelector(".item-price")?.value);
+
+                if (!desc) {
+                    showToast(`Item #${idx + 1} description is required`, "warning");
+                    hasError = true;
+                    return;
+                }
+                if (isNaN(qty) || qty <= 0) {
+                    showToast(`Item #${idx + 1} quantity must be greater than 0`, "warning");
+                    hasError = true;
+                    return;
+                }
+                if (isNaN(price) || price < 0) {
+                    showToast(`Item #${idx + 1} unit price cannot be negative`, "warning");
+                    hasError = true;
+                    return;
+                }
+
+                items.push({
+                    description: desc,
+                    category: cat || "parts",
+                    quantity: qty,
+                    unit_price: price
+                });
+            });
+
+            if (hasError) return;
+
+            const mechanicNotes = document.getElementById("quoteMechanicNotes")?.value.trim() || "";
+
+            try {
+                const sendBtn = document.getElementById("sendQuoteBtn");
+                sendBtn.disabled = true;
+                sendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Submitting Quote...';
+
+                const res = await fetch(`${API_BASE}/api/mechanic/quotes`, {
+                    method: "POST",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        booking_id: bookingId,
+                        items: items,
+                        mechanic_notes: mechanicNotes
+                    })
+                });
+                const data = await res.json();
+                sendBtn.disabled = false;
+                sendBtn.innerHTML = '<i class="fa-solid fa-paper-plane me-2"></i>Send Quote to Customer';
+
+                if (data.success) {
+                    showToast(`Quotation #${data.quote_id} of ₹${data.total_amount.toFixed(2)} sent to customer!`, "success");
+                    const modalEl = document.getElementById("createQuoteModal");
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+
+                    await loadBookingQuotes(bookingId);
+                    const user = JSON.parse(localStorage.getItem("vehicleTroubleUser"));
+                    if (user && user.email) loadMechanicDashboard(user.email);
+                } else {
+                    showToast(data.message || "Failed to create quote", "danger");
+                }
+            } catch (err) {
+                console.error(err);
+                showToast("Connection to quote API failed", "danger");
+            }
+        };
+    }
+}
+
+function openCreateQuoteModal(bookingId) {
+    activeBookingId = bookingId;
+    const tbody = document.getElementById("quoteItemsBody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+
+    // Default template items as requested in specification
+    addQuoteItemRow("Battery replacement", "parts", 1, 2500);
+    addQuoteItemRow("Labour charges", "labour", 1, 300);
+    addQuoteItemRow("Diagnostic inspection", "inspection", 1, 100);
+
+    updateQuoteModalPreview();
+
+    const modalEl = document.getElementById("createQuoteModal");
+    if (modalEl) {
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+    }
+}
+
+function addQuoteItemRow(desc = "", category = "parts", qty = 1, unitPrice = 0) {
+    const tbody = document.getElementById("quoteItemsBody");
+    if (!tbody) return;
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+        <td>
+            <input type="text" class="form-control form-control-custom item-desc" placeholder="e.g. Battery replacement" value="${desc}" required>
+        </td>
+        <td>
+            <select class="form-select form-control-custom item-cat">
+                <option value="parts" ${category === "parts" ? "selected" : ""}>Parts</option>
+                <option value="labour" ${category === "labour" ? "selected" : ""}>Labour</option>
+                <option value="inspection" ${category === "inspection" ? "selected" : ""}>Inspection</option>
+                <option value="other" ${category === "other" ? "selected" : ""}>Other</option>
+            </select>
+        </td>
+        <td>
+            <input type="number" class="form-control form-control-custom item-qty" min="1" step="1" value="${qty}" required>
+        </td>
+        <td>
+            <input type="number" class="form-control form-control-custom item-price" min="0" step="0.01" value="${unitPrice}" required>
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-item-btn"><i class="fa-solid fa-trash"></i></button>
+        </td>
+    `;
+
+    tr.querySelector(".remove-item-btn").onclick = () => {
+        tr.remove();
+        updateQuoteModalPreview();
+    };
+
+    tr.querySelectorAll("input, select").forEach(el => {
+        el.addEventListener("input", updateQuoteModalPreview);
+        el.addEventListener("change", updateQuoteModalPreview);
+    });
+
+    tbody.appendChild(tr);
+    updateQuoteModalPreview();
+}
+
+function updateQuoteModalPreview() {
+    const rows = document.querySelectorAll("#quoteItemsBody tr");
+    let parts = 0;
+    let labour = 0;
+    let inspection = 0;
+    let additional = 0;
+
+    rows.forEach(row => {
+        const cat = row.querySelector(".item-cat")?.value || "parts";
+        const qty = parseFloat(row.querySelector(".item-qty")?.value) || 0;
+        const price = parseFloat(row.querySelector(".item-price")?.value) || 0;
+        const total = qty * price;
+
+        if (cat === "parts") parts += total;
+        else if (cat === "labour") labour += total;
+        else if (cat === "inspection") inspection += total;
+        else additional += total;
+    });
+
+    const grand = parts + labour + inspection + additional;
+
+    const pParts = document.getElementById("previewPartsTotal");
+    const pLabour = document.getElementById("previewLabourTotal");
+    const pInsp = document.getElementById("previewInspectionTotal");
+    const pGrand = document.getElementById("previewGrandTotal");
+
+    if (pParts) pParts.innerText = `₹${parts.toFixed(2)}`;
+    if (pLabour) pLabour.innerText = `₹${labour.toFixed(2)}`;
+    if (pInsp) pInsp.innerText = `₹${inspection.toFixed(2)}`;
+    if (pGrand) pGrand.innerText = `₹${grand.toFixed(2)}`;
+}
+
+async function loadBookingQuotes(bookingId) {
+    const quotePanel = document.getElementById("activeJobQuotePanel");
+    if (!quotePanel) return;
+
+    try {
+        const res = await fetch(`${API_BASE}/api/mechanic/quotes/${bookingId}`, { credentials: "include" });
+        const data = await res.json();
+
+        if (data.success && data.active_quote) {
+            currentActiveQuote = data.active_quote;
+            const q = data.active_quote;
+            quotePanel.classList.remove("d-none");
+
+            const statusBadge = document.getElementById("quoteStatusBadge");
+            statusBadge.innerText = q.status.replace('_', ' ').toUpperCase();
+
+            if (q.status === "paid") {
+                statusBadge.className = "badge bg-success text-uppercase";
+            } else if (q.status === "approved") {
+                statusBadge.className = "badge bg-info text-uppercase";
+            } else if (q.status === "rejected") {
+                statusBadge.className = "badge bg-danger text-uppercase";
+            } else {
+                statusBadge.className = "badge bg-warning text-uppercase";
+            }
+
+            document.getElementById("quoteTotalDisplay").innerText = `₹${q.total_amount.toFixed(2)}`;
+
+            let itemsHtml = '<ul class="list-group list-group-flush mb-0">';
+            if (q.items && q.items.length > 0) {
+                q.items.forEach(it => {
+                    itemsHtml += `
+                        <li class="list-group-item bg-transparent px-0 py-1 d-flex justify-content-between text-muted border-secondary">
+                            <span>${it.description} <small class="badge bg-secondary ms-1">${it.category}</small> (x${it.quantity})</span>
+                            <span class="text-light">₹${it.total.toFixed(2)}</span>
+                        </li>
+                    `;
+                });
+            }
+            itemsHtml += '</ul>';
+            document.getElementById("quoteSummaryContent").innerHTML = itemsHtml;
+
+            // Revision button
+            const revWrapper = document.getElementById("quoteRevisedBtnWrapper");
+            if (revWrapper) {
+                if (q.status === "rejected" || q.status === "sent") {
+                    revWrapper.classList.remove("d-none");
+                    document.getElementById("createRevisedQuoteBtn").onclick = () => openCreateQuoteModal(bookingId);
+                } else {
+                    revWrapper.classList.add("d-none");
+                }
+            }
+        } else {
+            currentActiveQuote = null;
+            quotePanel.classList.add("d-none");
+        }
+    } catch (err) {
+        console.error("Failed to load booking quotes:", err);
+    }
 }
 
 // Reject job
@@ -300,6 +608,7 @@ async function updateJobStatus(bookingId, status, remarks) {
     try {
         const res = await fetch(`${API_BASE}/api/mechanic/bookings/${bookingId}`, {
             method: "PUT",
+            credentials: "include",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status, remarks })
         });

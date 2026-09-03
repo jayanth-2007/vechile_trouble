@@ -76,6 +76,7 @@ document.addEventListener("DOMContentLoaded", function () {
             try {
                 const response = await fetch(`${API_BASE}/api/login`, {
                     method: "POST",
+                    credentials: "include",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ email, password, role })
                 });
@@ -171,5 +172,7 @@ function showToast(message, type = "success") {
 // Global: Logout Function
 function logout() {
     localStorage.removeItem("vehicleTroubleUser");
+    fetch(`${API_BASE}/api/logout`, { method: "POST", credentials: "include" })
+        .catch(() => {});
     window.location.href = "index.html";
 }

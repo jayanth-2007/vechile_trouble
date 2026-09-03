@@ -2,7 +2,11 @@
 __pycache__/
 *.py[cod]
 *$py.class
-*.env
+
+# Environment / Secrets
+.env
+.env.*
+!.env.example
 
 # Virtual environments
 .venv/
@@ -16,4 +20,17 @@ Thumbs.db
 # Flask session and DB logs
 *.log
 *.sqlite
+*.sqlite3
+*.db
 instance/
+
+# IDE
+.vscode/
+.idea/
+
+# Node
+node_modules/
+
+# Build
+dist/
+build/

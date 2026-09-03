@@ -3,11 +3,12 @@ from database import get_db_connection
 from utils.geo import calculate_distance
 from services.notification_service import add_notification
 from datetime import date, timedelta
+from math import isfinite
 
 bookings_bp = Blueprint("bookings", __name__)
 VALID_SERVICES = {"mechanic", "refuel", "car_wash", "battery", "tire_repair", "towing"}
 VALID_SUBSCRIPTIONS = {"one_time", "weekly", "monthly"}
-ASSIGNABLE_SERVICES = {"mechanic", "battery", "tire_repair", "towing"}
+ASSIGNABLE_SERVICES = {"mechanic", "refuel", "car_wash", "battery", "tire_repair", "towing"}
 ACTIVE_BOOKING_STATUSES = ("assigned", "accepted", "on_the_way", "arrived", "started")
 ASSIGNMENT_RADII_KM = (5, 10, 20, 50)
 LOCATION_FRESHNESS_MINUTES = 5
@@ -18,6 +19,9 @@ def assign_nearest_mechanic(cursor, booking_id, customer_lat, customer_lng, serv
         return None
 
     excluded_emails = excluded_emails or set()
+    if isinstance(excluded_emails, list):
+        excluded_emails = set(excluded_emails)
+
     cursor.execute("""
         SELECT m.id, m.name, m.email, latest_location.latitude, latest_location.longitude
         FROM mechanics AS m
@@ -45,10 +49,17 @@ def assign_nearest_mechanic(cursor, booking_id, customer_lat, customer_lng, serv
             continue
         if mechanic["latitude"] is None or mechanic["longitude"] is None:
             continue
-        if not -90 <= float(mechanic["latitude"]) <= 90 or not -180 <= float(mechanic["longitude"]) <= 180:
+        try:
+            m_lat = float(mechanic["latitude"])
+            m_lng = float(mechanic["longitude"])
+        except (ValueError, TypeError):
             continue
+
+        if not -90 <= m_lat <= 90 or not -180 <= m_lng <= 180:
+            continue
+
         distance_km = calculate_distance(
-            customer_lat, customer_lng, mechanic["latitude"], mechanic["longitude"]
+            customer_lat, customer_lng, m_lat, m_lng
         )
         ranked_candidates.append((distance_km, mechanic))
 
@@ -130,61 +141,56 @@ def create_booking():
     subscription_start = None
     subscription_end = None
 
+    # Normalise litres before the INSERT. The DECIMAL column must never receive
+    # an empty string, and litres only applies to refuelling.
     if service_type == "refuel":
         payment_status = "pending"
-        try:
-            litres = float(litres or 0)
-        except ValueError:
-            return jsonify({"success": False, "message": "Invalid fuel litres"}), 400
-
-        if litres <= 0:
+        if litres is None or (isinstance(litres, str) and not litres.strip()):
             return jsonify({"success": False, "message": "Please enter a valid amount of litres"}), 400
-
+        try:
+            litres = float(litres)
+        except (ValueError, TypeError):
+            return jsonify({"success": False, "message": "Invalid fuel litres — must be a number"}), 400
+        if not isfinite(litres) or litres <= 0:
+            return jsonify({"success": False, "message": "Please enter a valid amount of litres (> 0)"}), 400
         rate = 105 if fuel_type == "petrol" else 95
-        amount = int(litres * rate * 100) # Amount in paise
+        amount = int(litres * rate * 100)  # Amount in paise
+    else:
+        # Every non-refuel service: litres must be NULL in the database
+        litres = None
 
-    elif service_type == "car_wash":
+    if service_type == "car_wash":
         # Check if the user has an active subscription that has remaining washes
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
             cursor.execute("""
                 SELECT * FROM subscriptions 
-                WHERE customer_email = %s AND status = 'active' AND remaining_washes > 0 AND ends_at >= CURDATE()
+                WHERE customer_email = %s AND status = 'active' AND (remaining_washes > 0 OR plan_name = 'Gold') AND ends_at >= CURDATE()
                 LIMIT 1
             """, (customer_email,))
             active_sub = cursor.fetchone()
-            
+
             if active_sub:
                 payment_status = "paid"
-                amount = 0 # Covered under subscription!
-                # Deduct one wash
-                cursor.execute("""
-                    UPDATE subscriptions 
-                    SET remaining_washes = remaining_washes - 1 
-                    WHERE id = %s
-                """, (active_sub["id"],))
+                amount = 0  # Covered under subscription!
+                if active_sub["plan_name"].lower() != "gold":
+                    # Deduct one wash
+                    cursor.execute("""
+                        UPDATE subscriptions 
+                        SET remaining_washes = remaining_washes - 1 
+                        WHERE id = %s
+                    """, (active_sub["id"],))
                 conn.commit()
             else:
-                payment_status = "pending"
-                if subscription_type == "one_time":
-                    amount = 19900
-                elif subscription_type == "weekly":
-                    amount = 69900
-                    is_subscription = True
-                    remaining_washes = 4
-                    subscription_start = date.today()
-                    subscription_end = date.today() + timedelta(days=7)
-                elif subscription_type == "monthly":
-                    amount = 129900
-                    is_subscription = True
-                    remaining_washes = 8
-                    subscription_start = date.today()
-                    subscription_end = date.today() + timedelta(days=30)
+                return jsonify({
+                    "success": False,
+                    "message": "Car Wash service requires an active subscription. Please purchase a subscription plan from the Subscriptions tab."
+                }), 403
         finally:
             cursor.close()
             conn.close()
-            
+
     elif service_type == "battery":
         payment_status = "pending"
         amount = 39900  # Rs. 399
