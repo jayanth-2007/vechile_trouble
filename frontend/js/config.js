@@ -1,1 +1,3 @@
-const API_BASE = (window.VEHICLE_TROUBLE_API_BASE || "http://127.0.0.1:5000").replace(/\/$/, "");
+// Render Static Site clients call the deployed Flask API over HTTPS. Keeping
+// this absolute URL avoids local-host and mixed-content calls after deployment.
+const API_BASE = "https://vechile-trouble.onrender.com";
