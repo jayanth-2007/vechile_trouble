@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             try {
-                const response = await fetch(`${API_BASE}/api/login`, {
+                const response = await fetch(LOGIN_API_URL, {
                     method: "POST",
                     credentials: "include",
                     headers: { "Content-Type": "application/json" },
