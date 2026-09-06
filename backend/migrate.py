@@ -12,8 +12,9 @@ def migrate():
     # Connect to MySQL
     db = mysql.connector.connect(
         host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "3306")),
         user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", "0315"),
+        password=os.getenv("DB_PASSWORD"),
         database=os.getenv("DB_NAME", "vehicle_trouble")
     )
     cursor = db.cursor(dictionary=True)
@@ -267,9 +268,16 @@ def migrate():
         except Exception as e:
             print(f"Note: index on payments note: {e}")
 
+        # 16. Seed test mechanics with base locations and fresh location logs
+        print("Seeding test mechanics and fresh location logs...")
+        from services.dispatch_seed import seed_test_mechanics
+        seed_test_mechanics(conn_or_cursor=cursor, refresh_locations=True, reset_status=True)
+
         db.commit()
         print(f"Successfully migrated {updated_count} user passwords to bcrypt!")
         print("Database migration completed successfully!")
+
+
         
     except Exception as e:
         db.rollback()

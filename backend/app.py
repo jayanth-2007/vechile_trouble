@@ -38,6 +38,21 @@ app.register_blueprint(reviews_bp)
 app.register_blueprint(notifications_bp)
 app.register_blueprint(subscriptions_bp)
 
+# Test the configured database before starting database-dependent dev workers.
+# This prevents repeated failed seed/heartbeat connection attempts on a bad config.
+try:
+    from database import test_database_connection
+    if test_database_connection():
+        from services.dispatch_seed import seed_test_mechanics, start_heartbeat_daemon
+        if not seed_test_mechanics():
+            app.logger.warning("Mechanic fleet seed did not complete; heartbeat was not started.")
+        elif os.getenv("DISABLE_HEARTBEAT", "false").lower() != "true":
+            start_heartbeat_daemon(interval_seconds=60)
+    else:
+        app.logger.warning("Database is unavailable; mechanic seed and heartbeat were not started.")
+except Exception as e:
+    app.logger.warning(f"Note: Could not run test mechanics seed/heartbeat at startup: {e}")
+
 @app.route("/")
 def home():
     return "Vehicle Trouble API is running smoothly!"
@@ -52,4 +67,4 @@ def internal_error(error):
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=True)
+    app.run(host="0.0.0.0", port=port, debug=False)

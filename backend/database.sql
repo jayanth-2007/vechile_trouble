@@ -216,13 +216,5 @@ INSERT INTO users (name, email, password, role) VALUES
 INSERT INTO admins (name, email, phone) VALUES
 ('Admin User', 'admin@gmail.com', '9999988888');
 
--- Seed Mechanics
-INSERT INTO users (name, email, password, role) VALUES
-('raviteja', 'mechanic@gmail.com', '$2b$12$KkQcO1.a746kK1.nQc2nKe28vQ2jU2l86z.D223N2P2Y28.4W2192', 'mechanic'),
-('manojkumar', 'mechanic1@gmail.com', '$2b$12$KkQcO1.a746kK1.nQc2nKe28vQ2jU2l86z.D223N2P2Y28.4W2192', 'mechanic'),
-('venugopal', 'mechanic2@gmail.com', '$2b$12$KkQcO1.a746kK1.nQc2nKe28vQ2jU2l86z.D223N2P2Y28.4W2192', 'mechanic');
-
-INSERT INTO mechanics (name, email, phone, latitude, longitude, status) VALUES
-('raviteja', 'mechanic@gmail.com', '9876543210', 17.52103, 78.63103, 'available'),
-('manojkumar', 'mechanic1@gmail.com', '9876543211', 17.49500, 78.39500, 'available'),
-('venugopal', 'mechanic2@gmail.com', '9876543212', 17.49675, 78.36273, 'available');
+-- Mechanic accounts are seeded idempotently by services/dispatch_seed.py.
+-- It uses bcrypt at runtime and creates the current 25-account Hyderabad fleet.

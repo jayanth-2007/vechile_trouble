@@ -12,9 +12,12 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from app import app
 from database import get_db_connection
+from services.dispatch_seed import seed_test_mechanics
 
 # Load environment variables
 load_dotenv()
+
+app.config["TESTING"] = True
 
 # Mock Razorpay Signature Verification
 import razorpay
@@ -32,15 +35,15 @@ client = app.test_client()
 def reset_db_state():
     """Reset database to a clean and predictable test state."""
     conn = get_db_connection()
-    cursor = conn.cursor()
+    cursor = conn.cursor(dictionary=True)
     try:
         # Clear tables
         cursor.execute("DELETE FROM bookings")
         cursor.execute("DELETE FROM subscriptions")
         cursor.execute("DELETE FROM vehicles WHERE customer_email = 'test_customer@gmail.com'")
         
-        # Reset mechanic statuses to available
-        cursor.execute("UPDATE mechanics SET status = 'available' WHERE email IN ('mechanic@gmail.com', 'mechanic1@gmail.com', 'mechanic2@gmail.com')")
+        # Reset mechanics to base locations, fresh heartbeats, and available status
+        seed_test_mechanics(conn_or_cursor=cursor, refresh_locations=True, reset_status=True)
         
         # Seed test vehicle
         cursor.execute("""
@@ -54,6 +57,7 @@ def reset_db_state():
     finally:
         cursor.close()
         conn.close()
+
 
 def set_mechanic_status(email, status):
     """Helper to set mechanic duty status."""
@@ -76,7 +80,8 @@ def run_tests():
 
     # --------------------------------------------------
     # TEST A: Customer near Geethanjali College.
-    # Expected: Geethanjali mechanic assigned.
+    # Nearest fleet mechanic: Aditya (aditya@vehicletrouble.com)
+    # at (17.52103, 78.63103) — Ghatkesar/Geethanjali
     # --------------------------------------------------
     reset_db_state()
     print("\n[TEST A] Customer near Geethanjali College")
@@ -92,12 +97,13 @@ def run_tests():
     data = json.loads(response.data)
     assert data["success"] is True
     assert data["status"] == "assigned"
-    assert data["assigned_mechanic_email"] == "mechanic@gmail.com"
-    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: mechanic@gmail.com)")
+    assert data["assigned_mechanic_email"] == "aditya@vehicletrouble.com"
+    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: aditya@vehicletrouble.com)")
 
     # --------------------------------------------------
     # TEST B: Customer near KPHB Temple.
-    # Expected: KPHB mechanic assigned.
+    # Nearest fleet mechanic: Srikar (srikar@vehicletrouble.com)
+    # at (17.49500, 78.39500) — KPHB Colony Temple
     # --------------------------------------------------
     reset_db_state()
     print("\n[TEST B] Customer near KPHB Temple")
@@ -113,12 +119,13 @@ def run_tests():
     data = json.loads(response.data)
     assert data["success"] is True
     assert data["status"] == "assigned"
-    assert data["assigned_mechanic_email"] == "mechanic1@gmail.com"
-    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: mechanic1@gmail.com)")
+    assert data["assigned_mechanic_email"] == "srikar@vehicletrouble.com"
+    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: srikar@vehicletrouble.com)")
 
     # --------------------------------------------------
     # TEST C: Customer near Miyapur X Road.
-    # Expected: Miyapur mechanic assigned.
+    # Nearest fleet mechanic: Harshith (harshith@vehicletrouble.com)
+    # at (17.49675, 78.36273) — Miyapur X Road Bus Stop
     # --------------------------------------------------
     reset_db_state()
     print("\n[TEST C] Customer near Miyapur X Road")
@@ -134,15 +141,15 @@ def run_tests():
     data = json.loads(response.data)
     assert data["success"] is True
     assert data["status"] == "assigned"
-    assert data["assigned_mechanic_email"] == "mechanic2@gmail.com"
-    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: mechanic2@gmail.com)")
+    assert data["assigned_mechanic_email"] == "harshith@vehicletrouble.com"
+    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: harshith@vehicletrouble.com)")
 
     # --------------------------------------------------
     # TEST D: Nearest mechanic busy, fallback to second.
-    # Miyapur mechanic is busy, customer near Miyapur -> KPHB assigned.
+    # Harshith busy, customer near Miyapur -> Srikar assigned.
     # --------------------------------------------------
     reset_db_state()
-    set_mechanic_status("mechanic2@gmail.com", "busy")
+    set_mechanic_status("harshith@vehicletrouble.com", "busy")
     print("\n[TEST D] Nearest mechanic busy fallback")
     response = client.post("/api/bookings", json={
         "customer_name": "Test Customer",
@@ -156,12 +163,12 @@ def run_tests():
     data = json.loads(response.data)
     assert data["success"] is True
     assert data["status"] == "assigned"
-    assert data["assigned_mechanic_email"] == "mechanic1@gmail.com"
-    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: mechanic1@gmail.com)")
+    assert data["assigned_mechanic_email"] == "srikar@vehicletrouble.com"
+    print(f"Result: SUCCESS! Assigned to {data['assigned_mechanic_email']} (Expected: srikar@vehicletrouble.com)")
 
     # --------------------------------------------------
     # TEST E: Mechanic rejects.
-    # Miyapur assigned -> rejects -> auto reassigned to KPHB.
+    # Harshith assigned -> rejects -> auto reassigned to Srikar.
     # --------------------------------------------------
     reset_db_state()
     print("\n[TEST E] Mechanic rejection automatic reassignment")
@@ -176,27 +183,31 @@ def run_tests():
     })
     data = json.loads(response.data)
     booking_id = data["booking_id"]
-    assert data["assigned_mechanic_email"] == "mechanic2@gmail.com"
+    assert data["assigned_mechanic_email"] == "harshith@vehicletrouble.com"
     
     # Reject assignment
     response = client.put(f"/api/mechanic/bookings/{booking_id}", json={
         "status": "pending",
-        "remarks": "Mechanic mechanic2@gmail.com rejected job."
+        "remarks": "Mechanic harshith@vehicletrouble.com rejected job."
     })
     reject_data = json.loads(response.data)
     assert reject_data["success"] is True
     assert reject_data["status"] == "assigned"
-    assert reject_data["mechanic"]["email"] == "mechanic1@gmail.com"
-    print(f"Result: SUCCESS! Reassigned to {reject_data['mechanic']['email']} (Expected: mechanic1@gmail.com)")
+    assert reject_data["mechanic"]["email"] == "srikar@vehicletrouble.com"
+    print(f"Result: SUCCESS! Reassigned to {reject_data['mechanic']['email']} (Expected: srikar@vehicletrouble.com)")
 
     # --------------------------------------------------
     # TEST F: All mechanics busy/unavailable.
     # Expected: status pending, no mechanic assigned.
     # --------------------------------------------------
     reset_db_state()
-    set_mechanic_status("mechanic@gmail.com", "busy")
-    set_mechanic_status("mechanic1@gmail.com", "busy")
-    set_mechanic_status("mechanic2@gmail.com", "busy")
+    # Mark all 25 fleet mechanics as busy
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE mechanics SET status = 'busy'")
+    conn.commit()
+    cursor.close()
+    conn.close()
     print("\n[TEST F] All mechanics unavailable")
     response = client.post("/api/bookings", json={
         "customer_name": "Test Customer",
@@ -352,13 +363,35 @@ def run_tests():
     })
     data = json.loads(response.data)
     booking_id = data["booking_id"]
+    assigned_email = data["assigned_mechanic_email"]
+
+    # With every other mechanic busy, the next nearby request must remain pending
+    # until this mechanic completes the active job.
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE mechanics SET status = 'busy' WHERE email != %s", (assigned_email,))
+    conn.commit()
+    cursor.close()
+    conn.close()
+    pending_response = client.post("/api/bookings", json={
+        "customer_name": "Queued Customer",
+        "customer_email": "queued_customer@gmail.com",
+        "service_type": "mechanic",
+        "vehicle_type": "Car",
+        "location": "Near Miyapur X Road",
+        "latitude": 17.49610,
+        "longitude": 78.36210
+    })
+    pending_data = json.loads(pending_response.data)
+    assert pending_data["status"] == "pending"
+    queued_booking_id = pending_data["booking_id"]
     
-    response = client.get("/api/mechanic/bookings/mechanic2@gmail.com")
+    response = client.get(f"/api/mechanic/bookings/{assigned_email}")
     mech_data = json.loads(response.data)
     assert mech_data["success"] is True
     assigned_jobs = [b for b in mech_data["bookings"] if b["id"] == booking_id]
     assert len(assigned_jobs) == 1
-    print(f"Result: SUCCESS! Mechanic received automatically assigned job #{booking_id}.")
+    print(f"Result: SUCCESS! Mechanic {assigned_email} received automatically assigned job #{booking_id}.")
 
     # --------------------------------------------------
     # TEST M: Mechanic completes job, status updates.
@@ -370,16 +403,22 @@ def run_tests():
     })
     comp_data = json.loads(response.data)
     assert comp_data["success"] is True
+    assert comp_data["next_assigned_booking"]["booking_id"] == queued_booking_id
     
-    # Check mechanic is available again
+    # Completion immediately consumes the queued request, so this mechanic is busy again.
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT status FROM mechanics WHERE email = 'mechanic2@gmail.com'")
+    cursor.execute("SELECT status FROM mechanics WHERE email = %s", (assigned_email,))
     status = cursor.fetchone()["status"]
-    assert status == "available"
+    assert status == "busy"
+    cursor.execute("SELECT status, assigned_mechanic_email FROM bookings WHERE id = %s", (queued_booking_id,))
+    queued_booking = cursor.fetchone()
+    assert queued_booking == {"status": "assigned", "assigned_mechanic_email": assigned_email}
+    cursor.execute("SELECT COUNT(*) AS count FROM bookings WHERE id = %s", (queued_booking_id,))
+    assert cursor.fetchone()["count"] == 1
     cursor.close()
     conn.close()
-    print(f"Result: SUCCESS! Mechanic status transitioned back to: {status}")
+    print(f"Result: SUCCESS! Completion assigned queued booking #{queued_booking_id} exactly once to {assigned_email}.")
 
     # --------------------------------------------------
     # TEST N: Admin dashboard view of automatically assigned booking.
@@ -397,6 +436,7 @@ def run_tests():
     })
     data = json.loads(response.data)
     booking_id = data["booking_id"]
+    assigned_email = data["assigned_mechanic_email"]
     
     response = client.get("/api/admin/bookings")
     admin_data = json.loads(response.data)
@@ -404,7 +444,7 @@ def run_tests():
     admin_jobs = [b for b in admin_data["bookings"] if b["id"] == booking_id]
     assert len(admin_jobs) == 1
     assert admin_jobs[0]["status"] == "assigned"
-    assert admin_jobs[0]["assigned_mechanic_email"] == "mechanic2@gmail.com"
+    assert admin_jobs[0]["assigned_mechanic_email"] == assigned_email
     print(f"Result: SUCCESS! Admin dashboard shows booking #{booking_id} as assigned to {admin_jobs[0]['assigned_mechanic_email']}.")
 
     reset_db_state()

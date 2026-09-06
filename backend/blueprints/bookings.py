@@ -4,6 +4,11 @@ from utils.geo import calculate_distance
 from services.notification_service import add_notification
 from datetime import date, timedelta
 from math import isfinite
+import logging
+
+logger = logging.getLogger("bookings")
+if not logger.handlers:
+    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s in %(name)s: %(message)s")
 
 bookings_bp = Blueprint("bookings", __name__)
 VALID_SERVICES = {"mechanic", "refuel", "car_wash", "battery", "tire_repair", "towing"}
@@ -14,19 +19,68 @@ ASSIGNMENT_RADII_KM = (5, 10, 20, 50)
 LOCATION_FRESHNESS_MINUTES = 5
 
 def assign_nearest_mechanic(cursor, booking_id, customer_lat, customer_lng, service_type, excluded_emails=None):
-    """Assign the nearest fresh, available mechanic without changing the schema."""
+    """
+    Assign the nearest available mechanic with fresh location (< 5 min) within
+    progressive radii (5km, 10km, 20km, 50km).
+    Handles edge cases: NULL/invalid coordinates, busy mechanics, stale locations, etc.
+    """
     if service_type not in ASSIGNABLE_SERVICES:
+        logger.info(f"[Dispatch] Booking #{booking_id}: Service '{service_type}' is not an assignable service.")
+        return None
+
+    # Edge Case: Validate customer coordinates
+    if customer_lat is None or customer_lng is None:
+        logger.warning(f"[Dispatch] Booking #{booking_id}: Coordinates are missing (lat: {customer_lat}, lng: {customer_lng}).")
+        return None
+
+    try:
+        customer_lat = float(customer_lat)
+        customer_lng = float(customer_lng)
+    except (ValueError, TypeError):
+        logger.warning(f"[Dispatch] Booking #{booking_id}: Non-numeric coordinates (lat: {customer_lat}, lng: {customer_lng}).")
+        return None
+
+    if not isfinite(customer_lat) or not isfinite(customer_lng):
+        logger.warning(f"[Dispatch] Booking #{booking_id}: Non-finite coordinates (lat: {customer_lat}, lng: {customer_lng}).")
+        return None
+
+    if not -90.0 <= customer_lat <= 90.0 or not -180.0 <= customer_lng <= 180.0:
+        logger.warning(f"[Dispatch] Booking #{booking_id}: Coordinates out of range ({customer_lat}, {customer_lng}).")
         return None
 
     excluded_emails = excluded_emails or set()
-    if isinstance(excluded_emails, list):
+    if isinstance(excluded_emails, (list, tuple)):
         excluded_emails = set(excluded_emails)
 
+    logger.info(f"[Dispatch] Booking #{booking_id}: Starting auto-dispatch for '{service_type}' at ({customer_lat:.5f}, {customer_lng:.5f}). Excluded: {excluded_emails}")
+
+    # Query mechanics:
+    # 1. role = 'mechanic'
+    # 2. status = 'available'
+    # 3. location fresh within LOCATION_FRESHNESS_MINUTES (checks both mechanic_locations and mechanics.last_seen)
+    # 4. no active booking in ACTIVE_BOOKING_STATUSES
     cursor.execute("""
-        SELECT m.id, m.name, m.email, latest_location.latitude, latest_location.longitude
+        SELECT 
+            m.id, 
+            m.name, 
+            m.email,
+            CASE 
+                WHEN latest_location.created_at IS NOT NULL AND (m.last_seen IS NULL OR latest_location.created_at >= m.last_seen)
+                THEN latest_location.latitude 
+                ELSE COALESCE(m.latitude, latest_location.latitude) 
+            END AS latitude,
+            CASE 
+                WHEN latest_location.created_at IS NOT NULL AND (m.last_seen IS NULL OR latest_location.created_at >= m.last_seen)
+                THEN latest_location.longitude 
+                ELSE COALESCE(m.longitude, latest_location.longitude) 
+            END AS longitude,
+            GREATEST(
+                COALESCE(latest_location.created_at, m.last_seen),
+                COALESCE(m.last_seen, latest_location.created_at)
+            ) AS effective_time
         FROM mechanics AS m
         INNER JOIN users AS u ON u.email = m.email AND u.role = 'mechanic'
-        INNER JOIN mechanic_locations AS latest_location ON latest_location.id = (
+        LEFT JOIN mechanic_locations AS latest_location ON latest_location.id = (
             SELECT ml.id
             FROM mechanic_locations AS ml
             WHERE ml.mechanic_email = m.email
@@ -34,17 +88,45 @@ def assign_nearest_mechanic(cursor, booking_id, customer_lat, customer_lng, serv
             LIMIT 1
         )
         WHERE m.status = 'available'
-          AND TIMESTAMPDIFF(MINUTE, latest_location.created_at, NOW()) <= %s
+          AND (
+              (latest_location.created_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, latest_location.created_at, NOW()) <= %s)
+              OR
+              (m.last_seen IS NOT NULL AND TIMESTAMPDIFF(MINUTE, m.last_seen, NOW()) <= %s)
+          )
           AND NOT EXISTS (
               SELECT 1
               FROM bookings AS active_booking
               WHERE active_booking.assigned_mechanic_email = m.email
                 AND active_booking.status IN (%s, %s, %s, %s, %s)
           )
-    """, (LOCATION_FRESHNESS_MINUTES, *ACTIVE_BOOKING_STATUSES))
+    """, (LOCATION_FRESHNESS_MINUTES, LOCATION_FRESHNESS_MINUTES, *ACTIVE_BOOKING_STATUSES))
+
+    candidates_raw = cursor.fetchall()
+
+    if not candidates_raw:
+        # Diagnostic logging to pinpoint exactly why 0 candidates were found
+        cursor.execute("SELECT COUNT(*) AS total FROM mechanics")
+        total_mechanics = (cursor.fetchone() or {}).get("total", 0)
+        cursor.execute("SELECT COUNT(*) AS available FROM mechanics WHERE status = 'available'")
+        avail_mechanics = (cursor.fetchone() or {}).get("available", 0)
+        cursor.execute("""
+            SELECT m.email, m.status,
+                   TIMESTAMPDIFF(MINUTE, GREATEST(COALESCE(ml.created_at, m.last_seen), COALESCE(m.last_seen, ml.created_at)), NOW()) as age_min
+            FROM mechanics m
+            LEFT JOIN mechanic_locations ml ON ml.id = (
+                SELECT id FROM mechanic_locations WHERE mechanic_email = m.email ORDER BY created_at DESC, id DESC LIMIT 1
+            )
+        """)
+        mech_details = cursor.fetchall()
+        logger.info(
+            f"[Dispatch] Booking #{booking_id}: 0 eligible mechanics found. "
+            f"Total: {total_mechanics}, Available: {avail_mechanics}. "
+            f"Candidate status & location age (mins): {mech_details}"
+        )
+        return None
 
     ranked_candidates = []
-    for mechanic in cursor.fetchall():
+    for mechanic in candidates_raw:
         if mechanic["email"] in excluded_emails:
             continue
         if mechanic["latitude"] is None or mechanic["longitude"] is None:
@@ -55,20 +137,34 @@ def assign_nearest_mechanic(cursor, booking_id, customer_lat, customer_lng, serv
         except (ValueError, TypeError):
             continue
 
-        if not -90 <= m_lat <= 90 or not -180 <= m_lng <= 180:
+        if not -90.0 <= m_lat <= 90.0 or not -180.0 <= m_lng <= 180.0:
             continue
 
-        distance_km = calculate_distance(
-            customer_lat, customer_lng, m_lat, m_lng
-        )
-        ranked_candidates.append((distance_km, mechanic))
+        distance_km = calculate_distance(customer_lat, customer_lng, m_lat, m_lng)
+        if distance_km is not None and isfinite(distance_km):
+            ranked_candidates.append((distance_km, mechanic))
+
+    if not ranked_candidates:
+        logger.info(f"[Dispatch] Booking #{booking_id}: Found {len(candidates_raw)} raw candidates but none had valid coordinates or all were excluded.")
+        return None
 
     ranked_candidates.sort(key=lambda candidate: candidate[0])
+    logger.info(
+        f"[Dispatch] Booking #{booking_id}: {len(ranked_candidates)} eligible candidate(s) with fresh locations: "
+        + ", ".join([f"{c[1]['email']} ({c[0]:.2f} km)" for c in ranked_candidates])
+    )
+
+    attempted_failed = set()
+
+    # Progressive radius search: 5km -> 10km -> 20km -> 50km
     for radius_km in ASSIGNMENT_RADII_KM:
         for distance_km, mechanic in ranked_candidates:
+            if mechanic["email"] in attempted_failed:
+                continue
             if distance_km > radius_km:
                 continue
 
+            # Atomically claim mechanic: available -> busy
             cursor.execute("""
                 UPDATE mechanics AS m
                 SET m.status = 'busy'
@@ -82,14 +178,20 @@ def assign_nearest_mechanic(cursor, booking_id, customer_lat, customer_lng, serv
                   )
             """, (mechanic["id"], *ACTIVE_BOOKING_STATUSES))
             if cursor.rowcount != 1:
+                attempted_failed.add(mechanic["email"])
                 continue
 
+            # Atomically update booking to assigned
             cursor.execute("""
                 UPDATE bookings
                 SET assigned_mechanic_email = %s, status = 'assigned', assigned_at = CURRENT_TIMESTAMP
                 WHERE id = %s AND status = 'pending' AND assigned_mechanic_email IS NULL
             """, (mechanic["email"], booking_id))
             if cursor.rowcount == 1:
+                logger.info(
+                    f"[Dispatch] Booking #{booking_id}: Successfully assigned {mechanic['name']} ({mechanic['email']}) "
+                    f"at {distance_km:.2f} km within {radius_km} km radius tier."
+                )
                 return {
                     "id": mechanic["id"],
                     "name": mechanic["name"],
@@ -97,8 +199,181 @@ def assign_nearest_mechanic(cursor, booking_id, customer_lat, customer_lng, serv
                     "distance_km": round(distance_km, 2)
                 }
 
+            # Rollback mechanic status if booking update failed
+            cursor.execute("UPDATE mechanics SET status = 'available' WHERE id = %s", (mechanic["id"],))
+            attempted_failed.add(mechanic["email"])
+
+    logger.info(
+        f"[Dispatch] Booking #{booking_id}: No mechanic could be assigned within max radius ({max(ASSIGNMENT_RADII_KM)} km). "
+        f"Nearest candidate was at {ranked_candidates[0][0]:.2f} km."
+    )
+    return None
+
+def assign_next_pending_booking(cursor, mechanic_email):
+    """
+    When a mechanic completes a job or becomes available, immediately inspect pending
+    unassigned bookings and automatically assign the best eligible pending booking
+    to this mechanic using Haversine distance and progressive radius tiers.
+    """
+    if not mechanic_email:
+        return None
+
+    # Fetch mechanic profile and latest coordinates
+    cursor.execute("""
+        SELECT 
+            m.id, 
+            m.name, 
+            m.email,
+            CASE 
+                WHEN latest_location.created_at IS NOT NULL AND (m.last_seen IS NULL OR latest_location.created_at >= m.last_seen)
+                THEN latest_location.latitude 
+                ELSE COALESCE(m.latitude, latest_location.latitude) 
+            END AS latitude,
+            CASE 
+                WHEN latest_location.created_at IS NOT NULL AND (m.last_seen IS NULL OR latest_location.created_at >= m.last_seen)
+                THEN latest_location.longitude 
+                ELSE COALESCE(m.longitude, latest_location.longitude) 
+            END AS longitude
+        FROM mechanics AS m
+        INNER JOIN users AS u ON u.email = m.email AND u.role = 'mechanic'
+        LEFT JOIN mechanic_locations AS latest_location ON latest_location.id = (
+            SELECT ml.id
+            FROM mechanic_locations AS ml
+            WHERE ml.mechanic_email = m.email
+            ORDER BY ml.created_at DESC, ml.id DESC
+            LIMIT 1
+        )
+        WHERE m.email = %s
+          AND m.status = 'available'
+          AND (
+              (latest_location.created_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, latest_location.created_at, NOW()) <= %s)
+              OR
+              (m.last_seen IS NOT NULL AND TIMESTAMPDIFF(MINUTE, m.last_seen, NOW()) <= %s)
+          )
+    """, (mechanic_email, LOCATION_FRESHNESS_MINUTES, LOCATION_FRESHNESS_MINUTES))
+    mechanic = cursor.fetchone()
+    if not mechanic:
+        logger.info(f"[Dispatch-Pending] Mechanic '{mechanic_email}' not found or not marked available.")
+        return None
+
+    if mechanic["latitude"] is None or mechanic["longitude"] is None:
+        logger.warning(f"[Dispatch-Pending] Mechanic '{mechanic_email}' has no valid coordinates.")
+        return None
+
+    try:
+        m_lat = float(mechanic["latitude"])
+        m_lng = float(mechanic["longitude"])
+    except (ValueError, TypeError):
+        return None
+
+    # Fetch all pending unassigned bookings, ordered by creation time
+    cursor.execute("""
+        SELECT id, customer_name, customer_email, service_type, latitude, longitude, created_at
+        FROM bookings
+        WHERE status = 'pending' AND assigned_mechanic_email IS NULL
+        ORDER BY id ASC
+        FOR UPDATE
+    """)
+    pending_bookings = cursor.fetchall()
+    if not pending_bookings:
+        logger.info(f"[Dispatch-Pending] No pending bookings in queue for available mechanic '{mechanic_email}'.")
+        return None
+
+    logger.info(f"[Dispatch-Pending] Evaluating {len(pending_bookings)} pending booking(s) for newly available mechanic {mechanic['name']} ({mechanic_email}).")
+
+    candidate_bookings = []
+    for b in pending_bookings:
+        if b["service_type"] not in ASSIGNABLE_SERVICES:
+            continue
+        if b["latitude"] is None or b["longitude"] is None:
+            continue
+        try:
+            b_lat = float(b["latitude"])
+            b_lng = float(b["longitude"])
+        except (ValueError, TypeError):
+            continue
+
+        if not -90.0 <= b_lat <= 90.0 or not -180.0 <= b_lng <= 180.0:
+            continue
+
+        dist_km = calculate_distance(b_lat, b_lng, m_lat, m_lng)
+        if dist_km is not None and isfinite(dist_km):
+            candidate_bookings.append((dist_km, b))
+
+    if not candidate_bookings:
+        logger.info(f"[Dispatch-Pending] No eligible pending bookings with valid coordinates.")
+        return None
+
+    # Sort pending bookings by distance ascending, then by booking id ascending
+    candidate_bookings.sort(key=lambda item: (item[0], item[1]["id"]))
+
+    # Progressive search: 5km -> 10km -> 20km -> 50km
+    for radius_km in ASSIGNMENT_RADII_KM:
+        for dist_km, booking in candidate_bookings:
+            if dist_km > radius_km:
+                continue
+
+            # Atomically reserve mechanic
+            cursor.execute("""
+                UPDATE mechanics AS m
+                SET m.status = 'busy'
+                WHERE m.id = %s
+                  AND m.status = 'available'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM bookings AS active_booking
+                      WHERE active_booking.assigned_mechanic_email = m.email
+                        AND active_booking.status IN (%s, %s, %s, %s, %s)
+                  )
+            """, (mechanic["id"], *ACTIVE_BOOKING_STATUSES))
+            if cursor.rowcount != 1:
+                logger.info(f"[Dispatch-Pending] Mechanic '{mechanic_email}' could not be marked busy (already claimed).")
+                return None
+
+            # Atomically assign booking
+            cursor.execute("""
+                UPDATE bookings
+                SET assigned_mechanic_email = %s, status = 'assigned', assigned_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND status = 'pending' AND assigned_mechanic_email IS NULL
+            """, (mechanic["email"], booking["id"]))
+            if cursor.rowcount == 1:
+                # Log timeline
+                cursor.execute("""
+                    INSERT INTO booking_timeline (booking_id, status, remarks)
+                    VALUES (%s, 'assigned', %s)
+                """, (booking["id"], f"Pending booking automatically assigned to {mechanic['name']} upon completing prior job"))
+
+                # Send notifications
+                add_notification(
+                    mechanic["email"],
+                    "New Service Request Assigned",
+                    f"You have been assigned to pending job ID {booking['id']} for {booking['customer_name']}.",
+                    "booking"
+                )
+                add_notification(
+                    booking["customer_email"],
+                    "Mechanic Assigned",
+                    f"{mechanic['name']} has been assigned to your pending request.",
+                    "booking"
+                )
+
+                logger.info(
+                    f"[Dispatch-Pending] Successfully dispatched pending booking #{booking['id']} to "
+                    f"{mechanic['name']} ({mechanic_email}) at {dist_km:.2f} km (within {radius_km} km radius tier)."
+                )
+                return {
+                    "booking_id": booking["id"],
+                    "customer_name": booking["customer_name"],
+                    "customer_email": booking["customer_email"],
+                    "mechanic_email": mechanic["email"],
+                    "mechanic_name": mechanic["name"],
+                    "distance_km": round(dist_km, 2)
+                }
+
+            # If booking was claimed concurrently by another assignment, rollback mechanic status
             cursor.execute("UPDATE mechanics SET status = 'available' WHERE id = %s", (mechanic["id"],))
 
+    logger.info(f"[Dispatch-Pending] No pending booking within max radius ({max(ASSIGNMENT_RADII_KM)} km) for mechanic '{mechanic_email}'.")
     return None
 
 @bookings_bp.route("/api/bookings", methods=["POST"])

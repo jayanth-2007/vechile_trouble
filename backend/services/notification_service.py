@@ -1,14 +1,23 @@
+import sys
 from database import get_db_connection
+
+def _safe_print(text):
+    try:
+        print(text)
+    except Exception:
+        try:
+            encoding = sys.stdout.encoding or "utf-8"
+            print(str(text).encode(encoding, errors="replace").decode(encoding))
+        except Exception:
+            pass
 
 def add_notification(user_email, title, message, notify_type="info"):
     """
     Log an in-app notification in the database and simulate email/SMS logs
     """
-    print(f"[NOTIFICATION] User: {user_email} | Title: {title} | Message: {message} | Type: {notify_type}")
-    
-    # Simulating external channels
-    print(f"[SIMULATED EMAIL] Sending email to {user_email} about '{title}'")
-    print(f"[SIMULATED SMS] Sending SMS alert regarding '{title}'")
+    _safe_print(f"[NOTIFICATION] User: {user_email} | Title: {title} | Message: {message} | Type: {notify_type}")
+    _safe_print(f"[SIMULATED EMAIL] Sending email to {user_email} about '{title}'")
+    _safe_print(f"[SIMULATED SMS] Sending SMS alert regarding '{title}'")
     
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -21,8 +30,9 @@ def add_notification(user_email, title, message, notify_type="info"):
         conn.commit()
         return True
     except Exception as e:
-        print(f"Failed to log notification: {e}")
+        _safe_print(f"Failed to log notification: {e}")
         return False
     finally:
         cursor.close()
         conn.close()
+
