@@ -23,8 +23,43 @@ app = Flask(__name__)
 # FLASK_SECRET_KEY so sessions remain valid across restarts.
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 
-# Configure CORS
-CORS(app, supports_credentials=True)
+# ── Session cookie settings ────────────────────────────────────────────────
+# When the frontend and backend are on different origins (cross-site) the
+# browser will only send the session cookie if it is flagged SameSite=None
+# and Secure.  In local dev (HTTP) we relax SameSite to Lax so the cookie
+# still works without HTTPS.
+_is_production = os.getenv("FLASK_ENV", "production").lower() == "production"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SECURE"] = _is_production          # True on Render (HTTPS)
+app.config["SESSION_COOKIE_SAMESITE"] = "None" if _is_production else "Lax"
+
+# ── CORS configuration ─────────────────────────────────────────────────────
+# IMPORTANT: supports_credentials=True requires an explicit origin list.
+# Using origins="*" with credentials is rejected by all modern browsers.
+#
+# Production origins are read from CORS_ORIGINS (comma-separated) so they
+# can be configured as Render environment variables without touching code.
+# The local-dev origins are always included as a safe fallback.
+_local_origins = [
+    "http://localhost:5000",
+    "http://127.0.0.1:5000",
+    "http://localhost:3000",  # if a dev React/Vite frontend is ever used
+    "http://127.0.0.1:3000",
+]
+_env_origins = [
+    o.strip()
+    for o in os.getenv("CORS_ORIGINS", "").split(",")
+    if o.strip()
+]
+_allowed_origins = list(dict.fromkeys(_env_origins + _local_origins))  # deduplicate, env first
+
+CORS(
+    app,
+    origins=_allowed_origins,
+    supports_credentials=True,
+    allow_headers=["Content-Type", "Authorization"],
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
 
 # Register Blueprints
 app.register_blueprint(auth_bp)
