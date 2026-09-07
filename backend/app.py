@@ -37,13 +37,15 @@ app.config["SESSION_COOKIE_SAMESITE"] = "None" if _is_production else "Lax"
 # IMPORTANT: supports_credentials=True requires an explicit origin list.
 # Using origins="*" with credentials is rejected by all modern browsers.
 #
-# Production origins are read from CORS_ORIGINS (comma-separated) so they
-# can be configured as Render environment variables without touching code.
-# The local-dev origins are always included as a safe fallback.
+# PRODUCTION_ORIGIN is always in the allowlist — it does NOT depend on the
+# CORS_ORIGINS environment variable being set on Render.  Additional origins
+# (e.g. a staging URL) can be added via CORS_ORIGINS without touching code.
+PRODUCTION_ORIGIN = "https://vechile-trouble-1.onrender.com"
+
 _local_origins = [
     "http://localhost:5000",
     "http://127.0.0.1:5000",
-    "http://localhost:3000",  # if a dev React/Vite frontend is ever used
+    "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
 _env_origins = [
@@ -51,7 +53,10 @@ _env_origins = [
     for o in os.getenv("CORS_ORIGINS", "").split(",")
     if o.strip()
 ]
-_allowed_origins = list(dict.fromkeys(_env_origins + _local_origins))  # deduplicate, env first
+# Merge: production origin first (always present), then env extras, then local dev
+_allowed_origins = list(dict.fromkeys(
+    [PRODUCTION_ORIGIN] + _env_origins + _local_origins
+))
 
 CORS(
     app,
